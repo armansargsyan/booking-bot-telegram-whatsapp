@@ -100,7 +100,7 @@ Issues labeled **`manual`** are for Arman (console sign-ups, tokens, recordings)
 - One feature module per domain (`apps/api/src/<feature>/{*.module,*.controller,*.service}.ts`), e.g. `booking`, `availability`, `conversation`, `telegram`, `whatsapp`, `ai`, `reminders`, `admin`. Controllers stay thin; logic lives in services.
 - Request/response shapes are defined in `libs/shared` and used as controller return types.
 - Validate all input at the boundary (DTO + validation pipe). Never trust client data — chat messages, button payloads and LLM output included.
-- Config/secrets only via `process.env` through a config module — never hard-code keys, never log them, never return them in responses.
+- Config/secrets only through `AppConfigService` (`apps/api/src/config`): every env var is declared and validated in `env.schema.ts` (zod) at startup, and optional channels return `null` when unset. Never read `process.env` elsewhere (the only exception is Nx tooling such as `NX_READY_SIGNAL_SOCKET` in `main.ts`), never hard-code keys, never log them, never return them in responses.
 - External providers (Firebase Admin, Telegram, WhatsApp, OpenAI) go behind an injectable service interface so they are swappable and mockable in tests. Channels implement `MessagingAdapter`.
 - Bookings are created/changed only inside Firestore transactions that re-check availability (no double booking). Webhook and reminder handlers must be idempotent (retries happen).
 - Throw Nest `HttpException` subclasses; don't leak stack traces or provider errors to clients or chat users.

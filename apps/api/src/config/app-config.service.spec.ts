@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Test } from '@nestjs/testing';
+
+const ALL_KEYS = [
+  'NODE_ENV',
+  'PORT',
+  'FIREBASE_PROJECT_ID',
+  'TELEGRAM_BOT_TOKEN',
+  'TELEGRAM_WEBHOOK_SECRET',
+  'WHATSAPP_TOKEN',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_APP_SECRET',
+  'OPENAI_API_KEY',
+];
+
+const env = {
+  NODE_ENV: 'production',
+  PORT: '8080',
+  FIREBASE_PROJECT_ID: 'demo-project',
+  TELEGRAM_BOT_TOKEN: '123456:' + 'x'.repeat(35),
+  TELEGRAM_WEBHOOK_SECRET: 'w'.repeat(32),
+  WHATSAPP_TOKEN: 'fake-whatsapp-token',
+  WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+  WHATSAPP_VERIFY_TOKEN: 'v'.repeat(32),
+  WHATSAPP_APP_SECRET: '0'.repeat(32),
+  OPENAI_API_KEY: 'sk-' + 'f'.repeat(24),
+};
+
+// `ConfigModule.forRoot()` validates when its module file is evaluated, so
+// stub the env first and import a fresh copy per test.
+async function compile() {
+  vi.resetModules();
+  const { AppConfigModule } = await import('./app-config.module');
+  const { AppConfigService } = await import('./app-config.service');
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppConfigModule],
+  }).compile();
+  return moduleRef.get(AppConfigService);
+}
+
+function stub(values: Record<string, string>) {
+  for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
+}
+
+describe('AppConfigService', () => {
+  beforeEach(() => {
+    // Nx loads the developer's .env into tasks; start from a clean slate.
+    stub(Object.fromEntries(ALL_KEYS.map((key) => [key, ''])));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('exposes typed, validated values', async () => {
+    stub(env);
+
+    const config = await compile();
+
+    expect(config.port).toBe(8080);
+    expect(config.isProduction).toBe(true);
+    expect(config.firebase).toEqual({ projectId: 'demo-project' });
+    expect(config.telegram).toEqual({
+      botToken: env.TELEGRAM_BOT_TOKEN,
+      webhookSecret: env.TELEGRAM_WEBHOOK_SECRET,
+    });
+    expect(config.whatsapp).toEqual({
+      token: env.WHATSAPP_TOKEN,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+      verifyToken: env.WHATSAPP_VERIFY_TOKEN,
+      appSecret: env.WHATSAPP_APP_SECRET,
+    });
+    expect(config.openai).toEqual({ apiKey: env.OPENAI_API_KEY });
+  });
+
+  it('returns null for channels that are not configured', async () => {
+    stub({ FIREBASE_PROJECT_ID: 'demo-project' });
+
+    const config = await compile();
+
+    expect(config.isProduction).toBe(false);
+    expect(config.port).toBe(3000);
+    expect(config.telegram).toBeNull();
+    expect(config.whatsapp).toBeNull();
+    expect(config.openai).toBeNull();
+  });
+
+  it('rejects invalid config when the module loads', async () => {
+    stub({ ...env, TELEGRAM_BOT_TOKEN: '' });
+
+    await expect(compile()).rejects.toThrow(
+      /TELEGRAM_BOT_TOKEN: is required in production/,
+    );
+  });
+});

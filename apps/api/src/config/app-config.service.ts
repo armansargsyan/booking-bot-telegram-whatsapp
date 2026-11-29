@@ -1,0 +1,79 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from './env.schema';
+
+export interface FirebaseConfig {
+  projectId: string;
+}
+
+export interface TelegramConfig {
+  botToken: string;
+  webhookSecret: string;
+}
+
+export interface WhatsAppConfig {
+  token: string;
+  phoneNumberId: string;
+  verifyToken: string;
+  appSecret: string;
+}
+
+export interface OpenAiConfig {
+  apiKey: string;
+}
+
+/**
+ * Typed access to the validated environment. Inject this instead of reading
+ * `process.env`. Never log or return the token/secret/key values.
+ *
+ * Optional channels return `null` when not configured; the schema guarantees
+ * their variables are set together or not at all.
+ */
+@Injectable()
+export class AppConfigService {
+  constructor(private readonly config: ConfigService<Env, true>) {}
+
+  get nodeEnv(): Env['NODE_ENV'] {
+    return this.get('NODE_ENV');
+  }
+
+  get isProduction(): boolean {
+    return this.nodeEnv === 'production';
+  }
+
+  get port(): number {
+    return this.get('PORT');
+  }
+
+  get firebase(): FirebaseConfig {
+    return { projectId: this.get('FIREBASE_PROJECT_ID') };
+  }
+
+  get telegram(): TelegramConfig | null {
+    const botToken = this.get('TELEGRAM_BOT_TOKEN');
+    const webhookSecret = this.get('TELEGRAM_WEBHOOK_SECRET');
+    return botToken && webhookSecret ? { botToken, webhookSecret } : null;
+  }
+
+  get whatsapp(): WhatsAppConfig | null {
+    const token = this.get('WHATSAPP_TOKEN');
+    const phoneNumberId = this.get('WHATSAPP_PHONE_NUMBER_ID');
+    const verifyToken = this.get('WHATSAPP_VERIFY_TOKEN');
+    const appSecret = this.get('WHATSAPP_APP_SECRET');
+    return token && phoneNumberId && verifyToken && appSecret
+      ? { token, phoneNumberId, verifyToken, appSecret }
+      : null;
+  }
+
+  get openai(): OpenAiConfig | null {
+    const apiKey = this.get('OPENAI_API_KEY');
+    return apiKey ? { apiKey } : null;
+  }
+
+  private get<K extends keyof Env>(key: K): Env[K] {
+    const value = this.config.get(key, { infer: true });
+    // ConfigService falls back to process.env for optional keys the schema
+    // left out, so `KEY=` can come back as '': normalise it to "unset".
+    return (value === '' ? undefined : value) as Env[K];
+  }
+}
