@@ -34,6 +34,8 @@ libs/shared/       shared types/DTOs
 libs/ui/<name>/    spartan helm components (+ libs/ui/utils)
 components.json    spartan CLI config
 docs/PLAN.md       architecture plan
+firebase.json      Firestore (rules, indexes), Hosting (admin build), emulators
+firestore.rules    deny-all: only the api (Admin SDK) touches data
 ```
 
 Module boundaries are enforced by ESLint tags: `scope:admin` → admin + shared, `scope:api` → api + shared, `scope:shared` → shared only. The ui libs are tagged `scope:admin`. Never import across apps — move shared contracts to `libs/shared`.
@@ -50,6 +52,8 @@ npx nx test <project>            # admin | api | shared (all Vitest)
 npx nx lint <project>
 npx nx affected -t lint test build
 npx nx format:write              # Prettier
+npm run emulators                # Firebase Auth :9099 + Firestore :8080 (UI :4000), data kept in .emulator-data/; needs Java 21+
+npm run emulators:reset          # wipe the saved emulator data
 npx nx g @spartan-ng/cli:ui <primitive>   # add a spartan component to libs/ui
 npx nx g @nx/angular:component …          # prefer Nx generators for scaffolding
 ```

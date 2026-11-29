@@ -9,7 +9,9 @@
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
     "format": "nx format:write",
-    "format:check": "nx format:check"
+    "format:check": "nx format:check",
+    "emulators": "npx -y firebase-tools@14 emulators:start --only auth,firestore --export-on-exit=.emulator-data $([ -d .emulator-data ] && echo --import=.emulator-data)",
+    "emulators:reset": "rm -rf .emulator-data"
   },
   "private": true,
   "devDependencies": {

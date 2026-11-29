@@ -24,3 +24,14 @@ npm ci
 npm start                              # api on :3000, admin on :4200 (proxies /api)
 npx nx run-many -t lint test build     # all checks
 ```
+
+### Firebase
+
+The emulators need Java 21+ (the scripts run a pinned Firebase CLI through `npx`; install it globally and run `firebase login` only to deploy). The project is set in `.firebaserc` (`booking-bot-demo-as`), with Firestore in `europe-west1`.
+
+```sh
+npm run emulators             # Auth :9099, Firestore :8080, emulator UI :4000; data kept in .emulator-data/
+npm run emulators:reset       # start from an empty emulator next time
+```
+
+To point the api at the emulators, uncomment `FIREBASE_AUTH_EMULATOR_HOST` and `FIRESTORE_EMULATOR_HOST` in `.env`, and keep `FIREBASE_PROJECT_ID=booking-bot-demo-as` (the emulators run in single-project mode with the project from `.firebaserc`). Firestore rules deny all client access: only the api reads and writes, through the Admin SDK. Deploy rule or index changes with `firebase deploy --only firestore`.
