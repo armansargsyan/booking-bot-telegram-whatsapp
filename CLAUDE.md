@@ -49,6 +49,7 @@ npm start                        # serve api + admin (admin:serve depends on api
 npx nx serve api                 # api only
 npx nx build <project>           # admin | api
 npx nx test <project>            # admin | api | shared (all Vitest)
+npx nx test-firestore api        # *.firestore.spec.ts against the Firestore emulator (Java 21+); CI runs it
 npx nx lint <project>
 npx nx affected -t lint test build
 npx nx format:write              # Prettier
@@ -123,7 +124,7 @@ New code must already fit these rules:
 ## Testing
 
 - Co-locate specs (`*.spec.ts`). admin: Vitest + `TestBed` (use `provideHttpClientTesting()`, `TestBed.tick()` / `fixture.whenStable()` — no zone helpers like `fakeAsync`). api: Vitest + `@nestjs/testing`; shared: plain Vitest. In api/shared, import `describe`/`it`/`expect`/`vi` from `vitest` (no globals).
-- Mock external services (Firebase, Telegram, WhatsApp, OpenAI) — tests must not hit the network. Use a fixed clock for anything time-dependent and cover Asia/Yerevan day boundaries.
+- Mock external services (Firebase, Telegram, WhatsApp, OpenAI) — tests must not hit the network. Firestore behaviour (queries, transactions, rules) is tested in `*.firestore.spec.ts` against the emulator (skipped unless `FIRESTORE_EMULATOR_HOST` is set; `npx nx test-firestore api`). Use a fixed clock for anything time-dependent and cover Asia/Yerevan day boundaries.
 
 ## Before finishing any task
 
