@@ -1,0 +1,128 @@
+import { z } from 'zod';
+
+const nonEmpty = z
+  .string({ error: 'is required' })
+  .trim()
+  .min(1, 'is required');
+
+/** A string matching `pattern`; the message says what is expected, never the value. */
+const shaped = (pattern: RegExp, what: string) =>
+  nonEmpty.regex(pattern, { message: `must be ${what}` });
+
+// Formats, checked loosely enough to accept every real value.
+const telegramBotToken = shaped(
+  /^\d+:[A-Za-z0-9_-]{30,}$/,
+  'a BotFather token (<digits>:<secret>)',
+);
+// Telegram allows 1–256 chars of A–Z a–z 0–9 _ -; require enough entropy.
+const telegramWebhookSecret = shaped(
+  /^[A-Za-z0-9_-]{32,256}$/,
+  '32–256 characters of A–Z, a–z, 0–9, _ or - (e.g. `openssl rand -hex 32`)',
+);
+const randomSecret = shaped(
+  /^\S{16,}$/,
+  'at least 16 characters without spaces (e.g. `openssl rand -hex 32`)',
+);
+const digits = shaped(/^\d+$/, 'numeric');
+const hostPort = shaped(/^[^\s:]+:\d{1,5}$/, 'host:port');
+
+const WHATSAPP_KEYS = [
+  'WHATSAPP_TOKEN',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_APP_SECRET',
+] as const;
+const TELEGRAM_KEYS = [
+  'TELEGRAM_BOT_TOKEN',
+  'TELEGRAM_WEBHOOK_SECRET',
+] as const;
+
+/**
+ * Every environment variable the api reads. Validated once at startup, so a
+ * bad deploy fails immediately instead of on the first request that needs it.
+ * Unknown variables (e.g. the admin app's FIREBASE_WEB_* config) are ignored.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+
+  // Firebase Admin. Credentials come from Application Default Credentials
+  // (Cloud Run's service account, or GOOGLE_APPLICATION_CREDENTIALS locally);
+  // the SDK reads *_EMULATOR_HOST itself when the emulators are running.
+  FIREBASE_PROJECT_ID: shaped(
+    /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/,
+    'a Firebase project id',
+  ),
+  GOOGLE_APPLICATION_CREDENTIALS: nonEmpty.optional(),
+  FIREBASE_AUTH_EMULATOR_HOST: hostPort.optional(),
+  FIRESTORE_EMULATOR_HOST: hostPort.optional(),
+
+  // Telegram: required in production, optional otherwise (until the bot
+  // exists, #1). Set both or neither; see groupProblems().
+  TELEGRAM_BOT_TOKEN: telegramBotToken.optional(),
+  TELEGRAM_WEBHOOK_SECRET: telegramWebhookSecret.optional(),
+
+  // WhatsApp Cloud API (M3): optional; all four or none (groupProblems()).
+  WHATSAPP_TOKEN: nonEmpty.optional(),
+  WHATSAPP_PHONE_NUMBER_ID: digits.optional(),
+  WHATSAPP_VERIFY_TOKEN: randomSecret.optional(),
+  WHATSAPP_APP_SECRET: shaped(
+    /^[a-f0-9]{32}$/i,
+    'a 32-character hex app secret',
+  ).optional(),
+
+  // Free-text booking (M3): optional; without it the bot uses buttons only.
+  OPENAI_API_KEY: shaped(/^sk-\S{20,}$/, 'an OpenAI API key (sk-…)').optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Variables that must be set together. Checked on the raw input, outside the
+ * zod schema, so they are reported even when another field is invalid (zod
+ * skips object-level refinements once a field fails).
+ */
+function groupProblems(input: Record<string, unknown>): string[] {
+  const production = input['NODE_ENV'] === 'production';
+  const group = (keys: readonly string[], required: boolean) => {
+    const missing = keys.filter((key) => input[key] === undefined);
+    if (missing.length === 0 || (!required && missing.length === keys.length)) {
+      return [];
+    }
+    const present = keys.filter((key) => !missing.includes(key)).join(', ');
+    return missing.map((key) =>
+      required
+        ? `${key}: is required in production`
+        : `${key}: is required when ${present} is set`,
+    );
+  };
+  return [...group(TELEGRAM_KEYS, production), ...group(WHATSAPP_KEYS, false)];
+}
+
+/**
+ * `validate` hook for `ConfigModule.forRoot`. The error names the variables
+ * and what is wrong with them, never their values.
+ */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  // Treat `KEY=` (empty, as in .env.example) the same as an unset variable.
+  const input = Object.fromEntries(
+    Object.entries(raw).filter(([, value]) => value !== ''),
+  );
+  const result = envSchema.safeParse(input);
+  const problems = [
+    ...(result.success
+      ? []
+      : result.error.issues.map(
+          (issue) => `${issue.path.join('.')}: ${issue.message}`,
+        )),
+    ...groupProblems(input),
+  ];
+  if (problems.length > 0 || !result.success) {
+    throw new Error(
+      `Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`,
+    );
+  }
+  return result.data;
+}
