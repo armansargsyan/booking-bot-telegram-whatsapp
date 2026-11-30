@@ -12,6 +12,7 @@
     "google-auth-library": "^11.3.4",
     "grammy": "^1.48.0",
     "luxon": "^3.7.2",
+    "openai": "^7.65.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
     "tslib": "^2.3.0",

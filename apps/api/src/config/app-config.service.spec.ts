@@ -14,6 +14,7 @@ const ALL_KEYS = [
   'WHATSAPP_VERIFY_TOKEN',
   'WHATSAPP_APP_SECRET',
   'OPENAI_API_KEY',
+  'OPENAI_MODEL',
 ];
 
 const env = {
@@ -75,11 +76,22 @@ describe('AppConfigService', () => {
       verifyToken: env.WHATSAPP_VERIFY_TOKEN,
       appSecret: env.WHATSAPP_APP_SECRET,
     });
-    expect(config.openai).toEqual({ apiKey: env.OPENAI_API_KEY });
+    expect(config.openai).toEqual({
+      apiKey: env.OPENAI_API_KEY,
+      model: 'gpt-5.4-mini',
+    });
     expect(config.scheduler).toEqual({
       audience: env.SCHEDULER_AUDIENCE,
       serviceAccount: env.SCHEDULER_SERVICE_ACCOUNT,
     });
+  });
+
+  it('takes the OpenAI model from OPENAI_MODEL', async () => {
+    stub({ ...env, OPENAI_MODEL: 'gpt-5.4-nano' });
+
+    const config = await compile();
+
+    expect(config.openai?.model).toBe('gpt-5.4-nano');
   });
 
   it('returns null for channels that are not configured', async () => {

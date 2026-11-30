@@ -28,6 +28,7 @@ import {
   FakeHours,
   FakeServices,
   FakeStaff,
+  fakeFreeTextPlanner,
   Store,
 } from '../testing/fakes';
 import { ProcessedUpdatesRepository } from './processed-updates.repository';
@@ -133,6 +134,7 @@ describe('Telegram webhook', () => {
       availability,
       new FakeBookingService(d, availability) as unknown as BookingService,
       clock,
+      fakeFreeTextPlanner(d, availability),
     );
     // Lets a test make the engine throw, to see what the customer gets.
     const engine = {

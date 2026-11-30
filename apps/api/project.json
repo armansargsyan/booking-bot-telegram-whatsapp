@@ -115,6 +115,17 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "eval-intents": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "metadata": {
+        "description": "Live free-text eval: the 15 eval messages against the real OpenAI model (needs OPENAI_API_KEY; refuses without it), printed as a pass/fail table. Not part of test or CI."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/eval-intents.js",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "telegram-poll": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],

@@ -23,7 +23,7 @@ An AI booking bot for small businesses. Customers book, reschedule and cancel ap
 - **api** (`apps/api`): NestJS 11, native ES modules (`"type": "module"`, webpack ESM output), Vitest (SWC transform for decorator metadata). Global prefix `/api`, port `PORT` (default 3000). Serves the bot webhooks, the reminders endpoint and the admin REST API.
 - **shared** (`libs/shared`, `@booking-bot/shared`): types/DTOs used by both apps. Framework-free — no Angular or Nest imports.
 - **ui** (`libs/ui/*`, `@spartan-ng/helm/*`): spartan helm primitives, generated and owned by us.
-- Planned (each arrives with its issue): Firebase Auth (Google, for the admin), Firestore, grammY (Telegram), WhatsApp Cloud API, OpenAI (structured outputs), Cloud Run, Firebase Hosting, Cloud Scheduler. Keys live in `.env` (see `.env.example`).
+- In use: Firebase Auth (Google, for the admin), Firestore, grammY (Telegram), OpenAI (structured outputs, `apps/api/src/ai`). Planned (each arrives with its issue): WhatsApp Cloud API, Cloud Run, Firebase Hosting, Cloud Scheduler. Keys live in `.env` (see `.env.example`).
 
 ## Structure
 
@@ -59,6 +59,7 @@ npx nx seed-demo api             # reset the demo barbershop (emulator if FIREST
 npm run bot:dev                  # the real bot locally: Firestore emulator + demo seed + polling (no public URL)
 npx nx telegram-webhook api -- set https://<api-host> | info | delete
 npx nx grant-owner api -- <email> # make a user the owner of BUSINESS_ID (Auth emulator if FIREBASE_AUTH_EMULATOR_HOST is set; --confirm for real)
+npx nx eval-intents api          # live free-text eval against OpenAI (needs OPENAI_API_KEY; not in CI)
 npx nx g @spartan-ng/cli:ui <primitive>   # add a spartan component to libs/ui
 npx nx g @nx/angular:component …          # prefer Nx generators for scaffolding
 ```

@@ -10,6 +10,12 @@ import {
   type TimeInterval,
   type Weekday,
 } from '@booking-bot/shared';
+import type { IntentContext } from '../ai/intent';
+import {
+  DisabledIntentExtractor,
+  IntentExtractor,
+} from '../ai/intent-extractor';
+import { IntentService } from '../ai/intent.service';
 import type { AvailabilityService } from '../availability/availability.service';
 import type {
   BookRequest,
@@ -43,6 +49,8 @@ import {
   SlotUnavailableError,
 } from '../common/errors';
 import type { Conversation } from '../conversation/conversation.model';
+import { FreeTextPlanner } from '../conversation/free-text';
+import { FreeTextRateLimiter } from '../conversation/free-text-limiter';
 import {
   ConversationBusyError,
   ConversationRepository,
@@ -538,4 +546,50 @@ export function byBusiness<T extends object>(
       };
     },
   });
+}
+
+/**
+ * An IntentExtractor whose answer a test scripts (a value, or a function of
+ * the message, e.g. one that never resolves or throws). Records what it was
+ * asked, so tests can check the context the model would see.
+ */
+export class ScriptedIntentExtractor extends IntentExtractor {
+  readonly enabled = true;
+  readonly calls: { message: string; context: IntentContext }[] = [];
+
+  constructor(
+    public answer:
+      unknown | ((message: string, signal: AbortSignal) => Promise<unknown>),
+  ) {
+    super();
+  }
+
+  async extract(
+    message: string,
+    context: IntentContext,
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    this.calls.push({ message, context });
+    return typeof this.answer === 'function'
+      ? (this.answer as (m: string, s: AbortSignal) => Promise<unknown>)(
+          message,
+          signal,
+        )
+      : structuredClone(this.answer);
+  }
+}
+
+/** The free-text planner over the fakes; without an extractor, free text is off. */
+export function fakeFreeTextPlanner(
+  d: Store,
+  availability: AvailabilityService,
+  extractor: IntentExtractor = new DisabledIntentExtractor(),
+): FreeTextPlanner {
+  return new FreeTextPlanner(
+    new FakeServices(d),
+    new FakeStaff(d),
+    availability,
+    new IntentService(extractor),
+    new FreeTextRateLimiter(),
+  );
 }
