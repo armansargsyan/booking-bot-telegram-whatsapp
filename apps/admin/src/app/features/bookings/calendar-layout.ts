@@ -93,6 +93,25 @@ export interface CalendarBooking {
   staffName: string;
 }
 
+/** Line height of a day-view block's text, in px (Tailwind `leading-4`). */
+const BLOCK_LINE_PX = 16;
+
+/**
+ * How many text lines fit in a day-view block of `heightMin` minutes, and its
+ * vertical padding: 3 lines (time, customer, service) for longer visits; 2
+ * ("10:00 Anna", service) for 30 minutes; 1 for the shortest. Without this a
+ * 30-minute block (38 px) clipped its third line over the next booking.
+ */
+export function blockFit(heightMin: number): {
+  lines: 1 | 2 | 3;
+  padPx: number;
+} {
+  const px = (heightMin * HOUR_HEIGHT_PX) / 60 - 2;
+  if (px >= 3 * BLOCK_LINE_PX + 8) return { lines: 3, padPx: 4 };
+  if (px >= 2 * BLOCK_LINE_PX + 4) return { lines: 2, padPx: 2 };
+  return { lines: 1, padPx: 0 };
+}
+
 /** A booking placed in a day column: minutes from the grid's top. */
 export interface PlacedBooking extends CalendarBooking {
   top: number;

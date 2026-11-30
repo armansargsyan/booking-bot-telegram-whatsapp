@@ -158,12 +158,17 @@ describe('BookingsPage', () => {
       ]);
 
       const [aram, davit] = columns;
-      expect(text(one('[data-testid="booking"]', aram))).toContain(
-        '10:00–10:30 Anna Haircut',
+      // A 30-minute block has room for two lines: "10:00 Anna" and the
+      // service; the full text is in its label and hover title.
+      const anna = one('[data-testid="booking"]', aram);
+      expect(text(anna)).toContain('10:00 Anna Haircut');
+      expect(anna?.getAttribute('data-lines')).toBe('2');
+      expect(anna?.getAttribute('title')).toBe(
+        '10:00–10:30, Anna, Haircut with Aram, Confirmed',
       );
       // 19:30 UTC is 23:30 in Yerevan, whatever the test runner's timezone.
       const late = one('[data-testid="booking"]', davit);
-      expect(text(late)).toContain('23:30–00:00 Hayk');
+      expect(text(late)).toContain('23:30 Hayk');
       expect(late?.getAttribute('aria-label')).toBe(
         '23:30–00:00, Hayk, Haircut with Davit, Done',
       );
