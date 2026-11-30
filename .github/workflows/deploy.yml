@@ -1,0 +1,286 @@
+# Deploys main to production (docs/DEPLOY.md) after CI passed on it:
+# Firestore rules + indexes + TTL → api image → Cloud Run → admin → Hosting.
+#
+# Two jobs, so the deploy credentials never meet the project's dependency tree:
+# `build` (npm ci, Nx builds) has no id-token permission; `deploy` only gets the
+# built files, the repo's config and a Firebase CLI installed from its own
+# lockfile (tools/deploy) without install scripts.
+#
+# Auth is Workload Identity Federation (no JSON keys): the provider only
+# accepts this repository's main branch running this workflow file in the
+# `production` environment. All configuration is in repository *variables*
+# (nothing here is secret; the api's secrets stay in Secret Manager and are
+# mounted by Cloud Run). Until GCP_WORKLOAD_IDENTITY_PROVIDER is set, both jobs
+# are skipped, so merging this changes nothing.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Re-deploy main by hand (e.g. after changing a variable or a secret).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits rather than cancelling a deploy
+# halfway. Order is enforced by the "tip of main" checks below.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west1
+  SERVICE: booking-bot-api
+  REPOSITORY: booking-bot
+  # The commit being deployed: the one CI tested, or main when dispatched.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  build:
+    if: >-
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
+    steps:
+      - name: Check configuration
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          DEPLOY_SA: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          SCHEDULER_AUDIENCE: ${{ vars.SCHEDULER_AUDIENCE }}
+          SCHEDULER_SERVICE_ACCOUNT: ${{ vars.SCHEDULER_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+        run: |
+          missing=()
+          for name in PROJECT_ID DEPLOY_SA RUNTIME_SA SCHEDULER_AUDIENCE \
+            SCHEDULER_SERVICE_ACCOUNT FIREBASE_WEB_API_KEY FIREBASE_AUTH_DOMAIN \
+            FIREBASE_APP_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Repository variables missing (docs/DEPLOY.md): ${missing[*]}"
+            exit 1
+          fi
+
+      # CI runs can finish out of order (or be re-run): only main's current
+      # tip is deployed, so an older commit never replaces a newer one. The
+      # newer commit's own run deploys it.
+      - id: tip
+        name: Still the tip of main?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" = "$DEPLOY_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$DEPLOY_SHA is no longer the tip of main ($tip): not deploying it."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.tip.outputs.current == 'true'
+        run: npm ci
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Build api
+        run: npx nx build api --skip-nx-cache
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Build admin
+        env:
+          FIREBASE_WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          # Never point a deployed admin at an emulator.
+          FIREBASE_AUTH_EMULATOR_HOST: ''
+        run: npx nx build admin --skip-nx-cache
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: |
+            dist/apps/api
+            dist/apps/admin/browser
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Optional protection rules (e.g. required reviewers) live here; the WIF
+    # provider also requires this environment.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # WIF: GitHub's OIDC token → short-lived Google credentials
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      # Again, right before deploying: a deploy queued behind another, or a
+      # re-run of an old run's deploy job, must not replace a newer commit.
+      - id: tip
+        name: Still the tip of main?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" = "$DEPLOY_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$DEPLOY_SHA is no longer the tip of main ($tip): not deploying it."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The repo only for its config (firebase.json, rules, indexes,
+      # Dockerfile, tools/deploy); no project dependencies are installed here.
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/apps
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+
+      # Before any credential exists: the Firebase CLI at the exact versions
+      # of tools/deploy/package-lock.json, no install scripts.
+      - if: steps.tip.outputs.current == 'true'
+        name: Install the Firebase CLI
+        run: |
+          npm ci --prefix tools/deploy --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/tools/deploy/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - if: steps.tip.outputs.current == 'true'
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Rules, composite indexes and TTL policies. Firestore builds a new index
+      # in the background (minutes): a query that needs a brand-new index
+      # fails until it is READY, so add indexes a deploy ahead when possible.
+      - if: steps.tip.outputs.current == 'true'
+        name: Deploy Firestore rules and indexes
+        run: >-
+          firebase deploy --only firestore:rules,firestore:indexes
+          --project "$PROJECT_ID" --non-interactive
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Build and push the api image
+        env:
+          DOCKER_BUILDKIT: '1'
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/api:$DEPLOY_SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile -t "$IMAGE" dist/apps/api
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Deploy Cloud Run
+        env:
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          BUSINESS_ID: ${{ vars.BUSINESS_ID }}
+          SCHEDULER_AUDIENCE: ${{ vars.SCHEDULER_AUDIENCE }}
+          SCHEDULER_SERVICE_ACCOUNT: ${{ vars.SCHEDULER_SERVICE_ACCOUNT }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ vars.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_REMINDER_TEMPLATE: ${{ vars.WHATSAPP_REMINDER_TEMPLATE }}
+          WHATSAPP_TEMPLATE_LANG: ${{ vars.WHATSAPP_TEMPLATE_LANG }}
+          OPENAI_ENABLED: ${{ vars.OPENAI_ENABLED }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          # Non-secret configuration ('|' separates, so values may hold commas).
+          envs="NODE_ENV=production|FIREBASE_PROJECT_ID=$PROJECT_ID"
+          envs+="|SCHEDULER_AUDIENCE=$SCHEDULER_AUDIENCE"
+          envs+="|SCHEDULER_SERVICE_ACCOUNT=$SCHEDULER_SERVICE_ACCOUNT"
+          [ -n "$BUSINESS_ID" ] && envs+="|BUSINESS_ID=$BUSINESS_ID"
+          # Secrets: references to Secret Manager, resolved by Cloud Run.
+          secrets="TELEGRAM_BOT_TOKEN=telegram-bot-token:latest"
+          secrets+=",TELEGRAM_WEBHOOK_SECRET=telegram-webhook-secret:latest"
+          if [ -n "$WHATSAPP_PHONE_NUMBER_ID" ]; then
+            envs+="|WHATSAPP_PHONE_NUMBER_ID=$WHATSAPP_PHONE_NUMBER_ID"
+            [ -n "$WHATSAPP_REMINDER_TEMPLATE" ] && envs+="|WHATSAPP_REMINDER_TEMPLATE=$WHATSAPP_REMINDER_TEMPLATE"
+            [ -n "$WHATSAPP_TEMPLATE_LANG" ] && envs+="|WHATSAPP_TEMPLATE_LANG=$WHATSAPP_TEMPLATE_LANG"
+            secrets+=",WHATSAPP_TOKEN=whatsapp-token:latest"
+            secrets+=",WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest"
+            secrets+=",WHATSAPP_APP_SECRET=whatsapp-app-secret:latest"
+          fi
+          if [ "$OPENAI_ENABLED" = "true" ]; then
+            secrets+=",OPENAI_API_KEY=openai-api-key:latest"
+            [ -n "$OPENAI_MODEL" ] && envs+="|OPENAI_MODEL=$OPENAI_MODEL"
+          fi
+          # Public ingress on purpose: Telegram, Meta, Cloud Scheduler and
+          # Hosting call it; the app authenticates every route itself.
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "$RUNTIME_SA" \
+            --ingress all \
+            --port 8080 --cpu 1 --memory 512Mi --cpu-boost \
+            --concurrency 40 --timeout 60 \
+            --min-instances 0 --max-instances 2 \
+            --set-env-vars "^|^$envs" \
+            --set-secrets "$secrets" \
+            --labels "app=booking-bot,commit=${DEPLOY_SHA:0:12}" \
+            --quiet
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Deploy Hosting
+        run: >-
+          firebase deploy --only hosting
+          --project "$PROJECT_ID" --non-interactive
+          --message "${DEPLOY_SHA:0:12}"
+
+      - if: steps.tip.outputs.current == 'true'
+        name: Smoke test
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" \
+            --region "$REGION" --format 'value(status.url)')
+          curl -fsS --retry 5 --retry-all-errors "$url/api/health"
+          curl -fsS --retry 5 --retry-all-errors "https://$PROJECT_ID.web.app/api/health"

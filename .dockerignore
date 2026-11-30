@@ -1,0 +1,21 @@
+# Safety net for a `docker build` with the repo root as context. The api image
+# is built from dist/apps/api instead (see apps/api/Dockerfile and its
+# Dockerfile.dockerignore); never send secrets or local state to a builder.
+.env
+.env.*
+*.pem
+service-account*.json
+*firebase-adminsdk*.json
+.git
+.github
+.claude
+.idea
+.vscode
+.nx
+.angular
+.firebase
+.emulator-data
+node_modules
+coverage
+tmp
+*.log

@@ -1,0 +1,10 @@
+# Used by BuildKit for `docker build -f apps/api/Dockerfile dist/apps/api`:
+# allow only the bundles and the pruned manifests into the context.
+*
+!package.json
+!package-lock.json
+!*.js
+!*.js.map
+# Local development only (polling, the live OpenAI eval).
+telegram-poll.js*
+eval-intents.js*
