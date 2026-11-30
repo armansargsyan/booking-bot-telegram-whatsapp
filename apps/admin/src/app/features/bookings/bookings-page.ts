@@ -46,6 +46,7 @@ import {
   channelLabel,
   dayGrid,
   type Directory,
+  blockFit,
   HOUR_HEIGHT_PX,
   sourceLabel,
   STATUS_META,
@@ -269,6 +270,7 @@ export class BookingsPage {
   protected readonly statuses = STATUS_ORDER;
   protected readonly STATUS_META = STATUS_META;
   protected readonly HOUR_HEIGHT_PX = HOUR_HEIGHT_PX;
+  protected readonly blockFit = blockFit;
   protected readonly channelLabel = channelLabel;
   protected readonly sourceLabel = sourceLabel;
   protected readonly formatShortDate = formatShortDate;

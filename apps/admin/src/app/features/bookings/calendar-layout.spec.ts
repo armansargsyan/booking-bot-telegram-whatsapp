@@ -1,5 +1,5 @@
 import type { AdminBooking } from '@booking-bot/shared';
-import { assignLanes, dayGrid, weekDays } from './calendar-layout';
+import { assignLanes, blockFit, dayGrid, weekDays } from './calendar-layout';
 
 function booking(
   id: string,
@@ -38,6 +38,21 @@ const directory = {
 };
 
 describe('calendar layout', () => {
+  it('fits a day-view block’s text to its height', () => {
+    // 80 px per hour: 15 min → 18 px, 30 min → 38 px, 45 min → 58 px.
+    expect(blockFit(15)).toEqual({ lines: 1, padPx: 0 });
+    expect(blockFit(30)).toEqual({ lines: 2, padPx: 2 });
+    expect(blockFit(45)).toEqual({ lines: 3, padPx: 4 });
+    expect(blockFit(120).lines).toBe(3);
+    // Every choice fits: lines × 16 px + padding ≤ the block's height.
+    for (const minutes of [15, 20, 30, 40, 45, 60, 90]) {
+      const { lines, padPx } = blockFit(minutes);
+      expect(lines * 16 + 2 * padPx).toBeLessThanOrEqual(
+        (minutes * 80) / 60 - 2,
+      );
+    }
+  });
+
   it('assigns lanes to overlapping intervals only', () => {
     expect(
       assignLanes([

@@ -190,22 +190,40 @@
             <li>
               <button
                 type="button"
-                class="absolute flex flex-col overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
+                class="absolute flex flex-col overflow-hidden rounded-md border-l-4 px-2 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
                 [class]="STATUS_META[item.booking.status].block"
                 [class.line-through]="item.booking.status === 'cancelled'"
                 [style.top.px]="(item.top * HOUR_HEIGHT_PX) / 60"
                 [style.height.px]="(item.height * HOUR_HEIGHT_PX) / 60 - 2"
                 [style.left]="'calc(' + (item.lane * 100) / item.lanes + '% + 2px)'"
                 [style.width]="'calc(' + 100 / item.lanes + '% - 4px)'"
+                [style.padding-block.px]="blockFit(item.height).padPx"
                 [attr.aria-label]="blockLabel(item)"
+                [attr.title]="blockLabel(item)"
+                [attr.data-lines]="blockFit(item.height).lines"
                 data-testid="booking"
                 (click)="open(item.booking)"
               >
+                @switch (blockFit(item.height).lines) { @case (3) {
                 <span class="font-medium">{{ item.start }}–{{ item.end }}</span>
                 <span class="truncate">{{ item.booking.customer.name }}</span>
                 <span class="truncate text-muted-foreground"
                   >{{ item.serviceName }}</span
                 >
+                } @case (2) {
+                <span class="truncate"
+                  ><span class="font-medium">{{ item.start }}</span> {{
+                  item.booking.customer.name }}</span
+                >
+                <span class="truncate text-muted-foreground"
+                  >{{ item.serviceName }}</span
+                >
+                } @default {
+                <span class="truncate"
+                  ><span class="font-medium">{{ item.start }}</span> {{
+                  item.booking.customer.name }}</span
+                >
+                } }
               </button>
             </li>
             }
@@ -258,7 +276,7 @@
           <li>
             <button
               type="button"
-              class="flex w-full flex-col rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
+              class="flex w-full flex-col rounded-md border-l-4 px-2 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
               [class]="STATUS_META[item.booking.status].block"
               [class.line-through]="item.booking.status === 'cancelled'"
               [attr.aria-label]="blockLabel(item)"
