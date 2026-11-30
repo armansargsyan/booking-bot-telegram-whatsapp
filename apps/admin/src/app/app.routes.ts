@@ -27,12 +27,15 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('./features/shell/admin-shell').then((m) => m.AdminShell),
     children: [
+      // The bookings calendar is the main screen.
+      { path: '', pathMatch: 'full', redirectTo: 'bookings' },
       {
-        path: '',
-        pathMatch: 'full',
-        title: 'Fade & Co Admin',
+        path: 'bookings',
+        title: 'Bookings · Fade & Co Admin',
         loadComponent: () =>
-          import('./features/home/home-page').then((m) => m.HomePage),
+          import('./features/bookings/bookings-page').then(
+            (m) => m.BookingsPage,
+          ),
       },
     ],
   },

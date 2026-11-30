@@ -216,6 +216,7 @@ describe('admin REST API (HTTP)', () => {
           new FakeBookings(s),
           clock,
         ),
+        () => clock.now(),
       );
     bookingService = writer(d);
     const moduleRef = await Test.createTestingModule({
@@ -473,6 +474,14 @@ describe('admin REST API (HTTP)', () => {
       );
 
       reset();
+      // b1 is tomorrow: it can't be done or a no-show yet.
+      const early = await call('POST', '/admin/bookings/b1/complete', {
+        body: { status: 'done' },
+      });
+      expect(early.status).toBe(400);
+      expect(d.bookings[0].status).toBe('confirmed');
+
+      d.bookings[0].startAt = new Date(NOW.getTime() - 30 * 60_000);
       const noShow = await call('POST', '/admin/bookings/b1/complete', {
         body: { status: 'no_show' },
       });

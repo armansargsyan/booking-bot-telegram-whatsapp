@@ -11,7 +11,7 @@ import {
   withComponentInputBinding,
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { AdminMe, HealthResponse } from '@booking-bot/shared';
+import type { AdminMe } from '@booking-bot/shared';
 import { filter, firstValueFrom } from 'rxjs';
 import { appRoutes } from './app.routes';
 import { AdminSession } from './core/auth/admin-session';
@@ -23,15 +23,12 @@ import {
   STRANGER,
 } from './core/auth/testing/fake-auth-client';
 import { settle } from './core/auth/testing/settle';
+import { Clock, FixedClock } from './core/time/business-time';
 
 const ME: AdminMe = {
   uid: OWNER.uid,
   email: OWNER.email,
   businessId: 'fade-and-co',
-};
-const OK: HealthResponse = {
-  status: 'ok',
-  timestamp: new Date(0).toISOString(),
 };
 
 describe('app routes', () => {
@@ -46,6 +43,11 @@ describe('app routes', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthClient, useValue: fake },
+        // 22:00 UTC on 30 Nov is already 1 Dec in Yerevan.
+        {
+          provide: Clock,
+          useValue: new FixedClock(new Date('2026-11-30T22:00:00Z')),
+        },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -57,7 +59,8 @@ describe('app routes', () => {
     fake.restore(null);
     const harness = await RouterTestingHarness.create('/');
     const router = TestBed.inject(Router);
-    expect(router.url).toBe('/login?returnUrl=%2F');
+    // `/` redirects to the bookings calendar first.
+    expect(router.url).toBe('/login?returnUrl=%2Fbookings');
     expect(harness.routeNativeElement?.textContent).toContain(
       'Sign in with Google',
     );
@@ -74,12 +77,21 @@ describe('app routes', () => {
       router.events.pipe(filter((e) => e instanceof NavigationEnd)),
     );
     me.flush(ME);
-    await entered; // the lazy shell and home page are loaded
+    await entered; // the lazy shell and the bookings page are loaded
     await settle();
-    backend.expectOne('/api/health').flush(OK);
+    // The main screen: today's bookings, in Asia/Yerevan.
+    const bookings = backend.expectOne(
+      '/api/admin/bookings?from=2026-12-01&to=2026-12-01',
+    );
+    expect(bookings.request.headers.get('Authorization')).toBe(
+      'Bearer fake-id-token',
+    );
+    bookings.flush([]);
+    backend.expectOne('/api/admin/staff').flush([]);
+    backend.expectOne('/api/admin/services').flush([]);
     await harness.fixture.whenStable();
 
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/bookings');
     expect(TestBed.inject(AdminSession).access()).toBe('owner');
     const page = harness.fixture.nativeElement as HTMLElement;
     expect(

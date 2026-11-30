@@ -1,0 +1,444 @@
+<main class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6">
+  <header
+    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold tracking-tight">Bookings</h1>
+      <p
+        class="text-sm text-muted-foreground"
+        data-testid="range-title"
+        aria-live="polite"
+      >
+        {{ title() }} <span class="whitespace-nowrap">· Yerevan time</span>
+      </p>
+    </div>
+
+    <nav
+      class="flex flex-wrap items-center gap-2"
+      aria-label="Calendar navigation"
+    >
+      <div
+        class="inline-flex rounded-md border p-0.5"
+        role="group"
+        aria-label="View"
+      >
+        <a
+          hlmBtn
+          size="sm"
+          [variant]="currentView() === 'day' ? 'secondary' : 'ghost'"
+          [routerLink]="[]"
+          [queryParams]="{ view: 'day', date: currentDate() }"
+          [attr.aria-current]="currentView() === 'day' ? 'page' : null"
+          data-testid="view-day"
+          >Day</a
+        >
+        <a
+          hlmBtn
+          size="sm"
+          [variant]="currentView() === 'week' ? 'secondary' : 'ghost'"
+          [routerLink]="[]"
+          [queryParams]="{ view: 'week', date: currentDate() }"
+          [attr.aria-current]="currentView() === 'week' ? 'page' : null"
+          data-testid="view-week"
+          >Week</a
+        >
+      </div>
+
+      <div class="inline-flex items-center gap-1">
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          [routerLink]="[]"
+          [queryParams]="prevParams()"
+          [attr.aria-label]="currentView() === 'day' ? 'Previous day' : 'Previous week'"
+          data-testid="prev"
+          ><span aria-hidden="true">‹</span></a
+        >
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          [routerLink]="[]"
+          [queryParams]="todayParams()"
+          [attr.aria-current]="showsToday() ? 'date' : null"
+          data-testid="today"
+          >Today</a
+        >
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          [routerLink]="[]"
+          [queryParams]="nextParams()"
+          [attr.aria-label]="currentView() === 'day' ? 'Next day' : 'Next week'"
+          data-testid="next"
+          ><span aria-hidden="true">›</span></a
+        >
+      </div>
+    </nav>
+  </header>
+
+  <ul
+    class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+    aria-label="Status colors"
+  >
+    @for (status of statuses; track status) {
+    <li class="inline-flex items-center gap-1.5">
+      <span
+        class="size-2.5 rounded-full"
+        [class]="STATUS_META[status].dot"
+        aria-hidden="true"
+      ></span>
+      {{ STATUS_META[status].label }}
+    </li>
+    }
+  </ul>
+
+  @if (pageError(); as message) {
+  <div hlmAlert variant="destructive" data-testid="page-action-error">
+    <h2 hlmAlertTitle>The booking wasn't changed</h2>
+    <p hlmAlertDescription>
+      {{ message }}
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="dismissPageError()"
+      >
+        Dismiss
+      </button>
+    </p>
+  </div>
+  } @if (loadFailed()) {
+  <div hlmAlert variant="destructive" data-testid="load-error">
+    <h2 hlmAlertTitle>Couldn't load the bookings</h2>
+    <p hlmAlertDescription>
+      The server didn't answer as expected.
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="reloadAll()"
+      >
+        Try again
+      </button>
+    </p>
+  </div>
+  } @else if (currentView() === 'day') { @if (day(); as grid) { @if
+  (grid.columns.length === 0) {
+  <p
+    class="rounded-lg border p-6 text-center text-sm text-muted-foreground"
+    data-testid="empty"
+  >
+    No barbers yet. Add staff to see their bookings here.
+  </p>
+  } @else { @if (empty()) {
+  <p class="text-sm text-muted-foreground" data-testid="empty">
+    No bookings on this day.
+  </p>
+  }
+  <div
+    class="overflow-x-auto rounded-lg border"
+    tabindex="0"
+    role="region"
+    aria-label="Day calendar"
+    data-testid="day-view"
+    [attr.aria-busy]="loading()"
+  >
+    <div class="flex min-w-max">
+      <!-- Sticky, so the times stay visible while barbers scroll by. -->
+      <div
+        class="sticky left-0 z-10 w-14 shrink-0 bg-background"
+        aria-hidden="true"
+      >
+        <div class="h-10 border-b"></div>
+        @for (hour of grid.hours; track hour) {
+        <div class="relative" [style.height.px]="HOUR_HEIGHT_PX">
+          <!-- Centered on its grid line (the first one sits below the top). -->
+          <span
+            class="absolute right-2 text-xs text-muted-foreground"
+            [class]="$first ? 'top-0' : '-top-2'"
+            >{{ hourLabel(hour) }}</span
+          >
+        </div>
+        }
+      </div>
+
+      @for (column of grid.columns; track column.staffId) {
+      <section
+        class="flex w-44 shrink-0 flex-col border-l sm:w-auto sm:min-w-44 sm:flex-1"
+        [attr.aria-label]="column.name"
+        data-testid="staff-column"
+      >
+        <h2
+          class="flex h-10 items-center gap-1 truncate border-b px-2 text-sm font-medium"
+        >
+          <span class="truncate">{{ column.name }}</span>
+          @if (column.inactive) {
+          <span class="text-xs font-normal text-muted-foreground"
+            >(inactive)</span
+          >
+          }
+        </h2>
+        <div
+          class="relative"
+          [style.height.px]="grid.hours.length * HOUR_HEIGHT_PX"
+        >
+          @for (hour of grid.hours; track hour) {
+          <div
+            class="border-b border-dashed"
+            [style.height.px]="HOUR_HEIGHT_PX"
+            aria-hidden="true"
+          ></div>
+          }
+          <ul>
+            @for (item of column.bookings; track item.booking.id) {
+            <li>
+              <button
+                type="button"
+                class="absolute flex flex-col overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50"
+                [class]="STATUS_META[item.booking.status].block"
+                [class.line-through]="item.booking.status === 'cancelled'"
+                [style.top.px]="(item.top * HOUR_HEIGHT_PX) / 60"
+                [style.height.px]="(item.height * HOUR_HEIGHT_PX) / 60 - 2"
+                [style.left]="'calc(' + (item.lane * 100) / item.lanes + '% + 2px)'"
+                [style.width]="'calc(' + 100 / item.lanes + '% - 4px)'"
+                [attr.aria-label]="blockLabel(item)"
+                data-testid="booking"
+                (click)="open(item.booking)"
+              >
+                <span class="font-medium">{{ item.start }}–{{ item.end }}</span>
+                <span class="truncate">{{ item.booking.customer.name }}</span>
+                <span class="truncate text-muted-foreground"
+                  >{{ item.serviceName }}</span
+                >
+              </button>
+            </li>
+            }
+          </ul>
+        </div>
+      </section>
+      }
+    </div>
+  </div>
+  } } @else {
+  <div
+    class="flex flex-col gap-2"
+    data-testid="loading"
+    aria-label="Loading bookings"
+    role="status"
+  >
+    <hlm-skeleton class="h-10 w-full" />
+    <hlm-skeleton class="h-64 w-full" />
+  </div>
+  } } @else { @if (week(); as days) { @if (empty()) {
+  <p class="text-sm text-muted-foreground" data-testid="empty">
+    No bookings this week.
+  </p>
+  }
+  <div
+    class="overflow-x-auto rounded-lg border"
+    tabindex="0"
+    role="region"
+    aria-label="Week calendar"
+    data-testid="week-view"
+    [attr.aria-busy]="loading()"
+  >
+    <ol class="grid min-w-[56rem] grid-cols-7 divide-x">
+      @for (weekDay of days; track weekDay.date) {
+      <li
+        class="flex min-w-0 flex-col"
+        data-testid="week-day"
+        [attr.aria-label]="formatShortDate(weekDay.date)"
+      >
+        <h2
+          class="border-b px-2 py-2 text-sm font-medium"
+          [class.bg-muted]="weekDay.date === today()"
+        >
+          <a
+            class="rounded-sm hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            [routerLink]="[]"
+            [queryParams]="{ view: 'day', date: weekDay.date }"
+            [attr.aria-current]="weekDay.date === today() ? 'date' : null"
+            >{{ formatShortDate(weekDay.date) }}</a
+          >
+        </h2>
+        <ul class="flex flex-col gap-1 p-1">
+          @for (item of weekDay.bookings; track item.booking.id) {
+          <li>
+            <button
+              type="button"
+              class="flex w-full flex-col rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50"
+              [class]="STATUS_META[item.booking.status].block"
+              [class.line-through]="item.booking.status === 'cancelled'"
+              [attr.aria-label]="blockLabel(item)"
+              data-testid="booking"
+              (click)="open(item.booking)"
+            >
+              <span class="font-medium">{{ item.start }}–{{ item.end }}</span>
+              <span class="truncate">{{ item.booking.customer.name }}</span>
+              <span class="truncate text-muted-foreground"
+                >{{ item.serviceName }} · {{ item.staffName }}</span
+              >
+            </button>
+          </li>
+          } @empty {
+          <li class="px-1 py-2 text-xs text-muted-foreground">No bookings</li>
+          }
+        </ul>
+      </li>
+      }
+    </ol>
+  </div>
+  } @else {
+  <div
+    class="flex flex-col gap-2"
+    data-testid="loading"
+    aria-label="Loading bookings"
+    role="status"
+  >
+    <hlm-skeleton class="h-10 w-full" />
+    <hlm-skeleton class="h-64 w-full" />
+  </div>
+  } }
+</main>
+
+<hlm-dialog [state]="detailsState()" (closed)="detailsClosed()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" data-testid="booking-details">
+    @if (selected(); as item) {
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ item.booking.customer.name }}</h2>
+      <p hlmDialogDescription>
+        {{ formatShortDate(item.booking.date) }}, {{ item.start }}–{{ item.end
+        }} (Yerevan time)
+      </p>
+    </hlm-dialog-header>
+
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      <dt class="text-muted-foreground">Status</dt>
+      <dd class="flex items-center gap-1.5" data-testid="details-status">
+        <span
+          class="size-2.5 rounded-full"
+          [class]="STATUS_META[item.booking.status].dot"
+          aria-hidden="true"
+        ></span>
+        {{ STATUS_META[item.booking.status].label }} @if
+        (item.booking.cancelledBy) {
+        <span class="text-muted-foreground"
+          >by {{ item.booking.cancelledBy }}</span
+        >
+        }
+      </dd>
+      <dt class="text-muted-foreground">Service</dt>
+      <dd>{{ item.serviceName }}</dd>
+      <dt class="text-muted-foreground">Barber</dt>
+      <dd>{{ item.staffName }}</dd>
+      <dt class="text-muted-foreground">Price</dt>
+      <dd>{{ item.booking.price | number: '1.0-0' : 'en-US' }} AMD</dd>
+      <dt class="text-muted-foreground">Channel</dt>
+      <dd data-testid="details-channel">
+        {{ channelLabel(item.booking.customer.channel) }}
+      </dd>
+      <dt class="text-muted-foreground">Booked via</dt>
+      <dd>{{ sourceLabel(item.booking.source) }}</dd>
+    </dl>
+
+    @if (actionError(); as message) {
+    <p
+      class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      role="alert"
+      data-testid="action-error"
+    >
+      {{ message }}
+    </p>
+    }
+
+    <hlm-dialog-footer>
+      @if (item.booking.status === 'confirmed') {
+      <button
+        hlmBtn
+        variant="destructive"
+        type="button"
+        data-testid="action-cancel"
+        (click)="ask('cancel')"
+      >
+        Cancel booking
+      </button>
+      @if (started()) {
+      <button
+        hlmBtn
+        variant="outline"
+        type="button"
+        data-testid="action-no-show"
+        (click)="ask('no_show')"
+      >
+        No-show
+      </button>
+      <button
+        hlmBtn
+        type="button"
+        data-testid="action-done"
+        (click)="ask('done')"
+      >
+        Mark done
+      </button>
+      } } @else {
+      <p class="text-sm text-muted-foreground" data-testid="not-actionable">
+        Only confirmed bookings can be changed.
+      </p>
+      }
+    </hlm-dialog-footer>
+    }
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-alert-dialog [state]="confirmState()" (closed)="confirmClosed()">
+  <hlm-alert-dialog-content
+    *hlmAlertDialogPortal="let ctx"
+    data-testid="confirm-dialog"
+  >
+    @if (copy(); as text) {
+    <hlm-alert-dialog-header>
+      <h2 hlmAlertDialogTitle>{{ text.title }}</h2>
+      <p hlmAlertDialogDescription>
+        @if (selected(); as item) { {{ item.booking.customer.name }}, {{
+        item.serviceName }} with {{ item.staffName }}, {{
+        formatShortDate(item.booking.date) }} {{ item.start }}–{{ item.end }}. }
+        {{ text.description }}
+      </p>
+    </hlm-alert-dialog-header>
+    @if (actionError(); as message) {
+    <p
+      class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      role="alert"
+      data-testid="action-error"
+    >
+      {{ message }}
+    </p>
+    }
+    <hlm-alert-dialog-footer>
+      <button
+        hlmAlertDialogCancel
+        [disabled]="busy()"
+        data-testid="confirm-back"
+      >
+        Back
+      </button>
+      <button
+        hlmAlertDialogAction
+        [variant]="text.destructive ? 'destructive' : 'default'"
+        [disabled]="busy() || selected()?.booking?.status !== 'confirmed'"
+        data-testid="confirm-action"
+        (click)="confirm()"
+      >
+        {{ busy() ? 'Saving…' : text.confirm }}
+      </button>
+    </hlm-alert-dialog-footer>
+    }
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>

@@ -145,7 +145,7 @@ When a text message isn't a command or button:
 | GET                 | `/api/admin/me`                         | the owner (uid, email, businessId)                                                                                                     |
 | GET                 | `/api/admin/bookings?from&to`           | bookings in a date range (≤ 62 days), with customer names                                                                              |
 | POST                | `/api/admin/bookings/:id/cancel`        | cancel (BookingService, frees the slot)                                                                                                |
-| POST                | `/api/admin/bookings/:id/complete`      | `{ status: 'done' \| 'no_show' }`                                                                                                      |
+| POST                | `/api/admin/bookings/:id/complete`      | `{ status: 'done' \| 'no_show' }`, only once the visit has started (400 before)                                                        |
 | GET / POST / PATCH  | `/api/admin/services[/:id]`             | all services (inactive too), create, update                                                                                            |
 | GET / POST / PATCH  | `/api/admin/staff[/:id]`                | barbers; their services must exist                                                                                                     |
 | GET / PUT           | `/api/admin/staff/:id/hours[/:weekday]` | the week; replace one weekday's intervals                                                                                              |
@@ -161,6 +161,14 @@ Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the use
 - **Web config:** never committed. The `admin:firebase-config` target (`apps/admin/scripts/write-firebase-config.mjs`) writes the gitignored `apps/admin/src/environments/firebase-config.generated.ts` from `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (Nx loads the root `.env`; CI and deploys set real env vars); build, serve and test depend on it, and the build hashes those vars. Missing values are fine: the app says sign-in isn't configured, and CI builds and tests without any.
 - **Emulator:** when `FIREBASE_AUTH_EMULATOR_HOST` is set at build time (the same variable that points the api's Admin SDK at the emulator, so both sides agree), the admin calls `connectAuthEmulator`; only `FIREBASE_PROJECT_ID` is then needed. A production build drops the emulator host at runtime (`emulatorOnlyInDevMode`), so a value left in `.env` can't point a deployed admin at 127.0.0.1.
 - Claims are a UI hint only; the api checks them on every request.
+
+## Admin bookings calendar
+
+`apps/admin/src/app/features/bookings/`, the admin's main screen (`/` redirects to `/bookings`, lazy-loaded). Day view (a time grid, one column per active barber, plus inactive or unknown barbers who still have bookings that day; overlapping bookings, e.g. a cancelled one and the booking that took its slot, sit side by side) and week view (Monday–Sunday, each day's bookings in time order; the week scrolls horizontally on phones). The view and date live in the URL (`/bookings?view=day|week&date=YYYY-MM-DD`), so reload and back work; a missing or invalid date means today in the business timezone. Reads use `httpResource` (`GET /api/admin/bookings?from&to` for the visible day or week, plus staff and services for names); cancel / done / no-show go through `HttpClient`, only for confirmed bookings and after a confirmation dialog, then the bookings reload (also after an error, which is shown in the dialog: 400 with the api's reason, 404, 409 conflict).
+
+- **Time:** everything is shown in `BUSINESS_TIME_ZONE` (`Asia/Yerevan`, `core/time/business-time.ts`) with `Intl.DateTimeFormat({ timeZone })`, never the browser's zone; date math runs on `YYYY-MM-DD` strings at UTC midnight. "Now" comes from the injectable `Clock` (specs use `FixedClock`). The zone is a constant while there is one business and no business-settings endpoint; it moves to the api's business document when one exists.
+- **Status colors** are theme tokens (`--status-confirmed|done|no-show|cancelled` in `styles.css`, light and dark, exposed to Tailwind as `*-status-*`).
+- The admin imports only types from `@booking-bot/shared` here: a value import of the barrel pulls zod (`admin.ts`) into the bundle.
 
 ## Deployment (M4)
 

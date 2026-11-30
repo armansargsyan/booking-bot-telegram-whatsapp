@@ -328,8 +328,13 @@ describe.skipIf(!host)('BookingService (emulator)', () => {
 
   it('complete marks done or no-show and releases the locks', async () => {
     const booking = await bookings.book(B, request());
+    // Not before the visit has started…
+    await expect(
+      bookings.complete(B, booking.id, 'done', { now: NOW }),
+    ).rejects.toThrow('booking has not started yet');
+    // …but once it has.
     const done = await bookings.complete(B, booking.id, 'no_show', {
-      now: NOW,
+      now: tue('10:05'),
     });
     expect(done).toMatchObject({
       status: 'no_show',
@@ -338,7 +343,7 @@ describe.skipIf(!host)('BookingService (emulator)', () => {
     });
     expect(await lockCount()).toBe(0);
     await expect(
-      bookings.complete(B, booking.id, 'done', { now: NOW }),
+      bookings.complete(B, booking.id, 'done', { now: tue('10:05') }),
     ).rejects.toThrow(InvalidDataError);
   });
 

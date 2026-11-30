@@ -54,6 +54,9 @@ describe('AdminShell', () => {
       el.querySelector('[data-testid="account"]')?.textContent?.trim(),
     ).toBe('owner@example.com');
     expect(el.querySelector('router-outlet')).not.toBeNull();
+    expect(
+      el.querySelector('[data-testid="nav-bookings"]')?.getAttribute('href'),
+    ).toBe('/bookings');
 
     el.querySelector<HTMLButtonElement>('[data-testid="sign-out"]')?.click();
     await fixture.whenStable();
