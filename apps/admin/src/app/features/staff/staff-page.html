@@ -1,0 +1,268 @@
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold tracking-tight">Staff</h1>
+      <p class="text-sm text-muted-foreground">
+        Barbers, the services they offer, and their working hours.
+      </p>
+    </div>
+    <button
+      hlmBtn
+      type="button"
+      data-testid="add-staff"
+      [disabled]="!ready()"
+      (click)="create()"
+    >
+      Add barber
+    </button>
+  </header>
+
+  @if (pageError(); as message) {
+  <div hlmAlert variant="destructive" data-testid="page-error">
+    <h2 hlmAlertTitle>The barber wasn't changed</h2>
+    <p hlmAlertDescription>
+      {{ message }}
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="pageError.set(null)"
+      >
+        Dismiss
+      </button>
+    </p>
+  </div>
+  } @if (loadFailed()) {
+  <div hlmAlert variant="destructive" data-testid="load-error">
+    <h2 hlmAlertTitle>Couldn't load the staff</h2>
+    <p hlmAlertDescription>
+      The server didn't answer as expected.
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="reloadAll()"
+      >
+        Try again
+      </button>
+    </p>
+  </div>
+  } @else if (ready()) {
+  <ul
+    class="divide-y rounded-lg border"
+    aria-label="Barbers"
+    data-testid="staff-list"
+    [attr.aria-busy]="staff.isLoading() || services.isLoading()"
+  >
+    @for (barber of list(); track barber.id) {
+    <li
+      class="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"
+      data-testid="barber"
+    >
+      <div class="min-w-0 flex-1">
+        <p class="flex flex-wrap items-center gap-2 font-medium">
+          <span class="truncate" data-testid="barber-name"
+            >{{ barber.name }}</span
+          >
+          @if (!barber.active) {
+          <span hlmBadge variant="secondary" data-testid="inactive"
+            >Inactive</span
+          >
+          }
+        </p>
+        @if (offered().get(barber.id); as offer) { @if (offer.names.length > 0)
+        {
+        <p class="text-sm text-muted-foreground" data-testid="barber-services">
+          {{ offer.names.join(', ') }}
+        </p>
+        } @if (offer.names.length === 0) {
+        <p class="text-sm text-destructive" data-testid="not-bookable">
+          No services yet: customers can't book this barber.
+        </p>
+        } @else if (!offer.bookable) {
+        <p class="text-sm text-destructive" data-testid="not-bookable">
+          All their services are inactive: customers can't book this barber.
+        </p>
+        } }
+      </div>
+      <div class="flex shrink-0 flex-wrap gap-2">
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          data-testid="hours"
+          [routerLink]="[barber.id, 'hours']"
+          [attr.aria-label]="'Working hours of ' + barber.name"
+          >Hours</a
+        >
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="edit"
+          [attr.aria-label]="'Edit ' + barber.name"
+          (click)="edit(barber)"
+        >
+          Edit
+        </button>
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="toggle-active"
+          [attr.aria-label]="(barber.active ? 'Deactivate ' : 'Reactivate ') + barber.name"
+          [disabled]="toggling() !== null"
+          (click)="setActive(barber, !barber.active)"
+        >
+          {{ toggling() === barber.id ? 'Saving…' : barber.active ? 'Deactivate'
+          : 'Reactivate' }}
+        </button>
+      </div>
+    </li>
+    } @empty {
+    <li
+      class="p-6 text-center text-sm text-muted-foreground"
+      data-testid="empty"
+    >
+      No barbers yet. Add the first one, then set their working hours.
+    </li>
+    }
+  </ul>
+  <p class="text-xs text-muted-foreground">
+    Inactive barbers keep their existing bookings but can't be booked any more.
+  </p>
+  } @else {
+  <div
+    class="flex flex-col gap-2"
+    data-testid="loading"
+    aria-label="Loading staff"
+    role="status"
+  >
+    <hlm-skeleton class="h-16 w-full" />
+    <hlm-skeleton class="h-16 w-full" />
+  </div>
+  }
+</main>
+
+<hlm-dialog [state]="dialogState()" (closed)="closeEditor()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" data-testid="staff-dialog">
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editing()?.id ? 'Edit barber' : 'New barber' }}</h2>
+      <p hlmDialogDescription>
+        Customers pick a barber by name, then one of their services.
+      </p>
+    </hlm-dialog-header>
+
+    <form
+      novalidate
+      class="grid gap-4"
+      data-testid="staff-form"
+      (submit)="save($event)"
+    >
+      <div class="grid gap-2">
+        <label hlmLabel for="staff-name">Name</label>
+        <input
+          hlmInput
+          id="staff-name"
+          type="text"
+          autocomplete="off"
+          aria-describedby="staff-name-errors"
+          [formField]="staffForm.name"
+          [forceInvalid]="showsError(staffForm.name)"
+        />
+        <app-field-errors
+          errorId="staff-name-errors"
+          [field]="staffForm.name"
+        />
+      </div>
+
+      <fieldset class="grid gap-2" aria-describedby="staff-services-errors">
+        <legend class="mb-2 text-sm font-medium">Services</legend>
+        @for (service of serviceList(); track service.id) {
+        <label class="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            class="size-4 accent-primary"
+            data-testid="service-option"
+            [value]="service.id"
+            [checked]="offers(service.id)"
+            (change)="toggleService(service.id, $event)"
+          />
+          {{ service.name }} @if (!service.active) {
+          <span class="text-muted-foreground">(inactive)</span>
+          }
+        </label>
+        } @empty {
+        <p class="text-sm text-muted-foreground">
+          No services yet. Add them on the Services page first.
+        </p>
+        }
+        <app-field-errors
+          errorId="staff-services-errors"
+          [field]="staffForm.serviceIds"
+        />
+      </fieldset>
+
+      <div class="grid gap-2">
+        <label hlmLabel for="staff-order">Position in the list</label>
+        <input
+          hlmInput
+          id="staff-order"
+          type="number"
+          inputmode="numeric"
+          aria-describedby="staff-order-hint staff-order-errors"
+          [formField]="staffForm.order"
+          [forceInvalid]="showsError(staffForm.order)"
+        />
+        <p id="staff-order-hint" class="text-xs text-muted-foreground">
+          Lower numbers come first in the bot.
+        </p>
+        <app-field-errors
+          errorId="staff-order-errors"
+          [field]="staffForm.order"
+        />
+      </div>
+
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          class="size-4 accent-primary"
+          data-testid="staff-active"
+          [formField]="staffForm.active"
+        />
+        Active (customers can book them)
+      </label>
+
+      @if (saveError(); as message) {
+      <p
+        class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        role="alert"
+        data-testid="save-error"
+      >
+        {{ message }}
+      </p>
+      }
+
+      <hlm-dialog-footer>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          [disabled]="saving()"
+          (click)="closeEditor()"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" data-testid="save" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

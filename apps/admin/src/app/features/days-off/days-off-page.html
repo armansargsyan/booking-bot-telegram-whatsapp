@@ -1,0 +1,278 @@
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+  <header class="min-w-0">
+    <h1 class="text-2xl font-semibold tracking-tight">Days off</h1>
+    <p class="text-sm text-muted-foreground">
+      Single days when the whole shop or one barber doesn't work. Dates are in
+      Yerevan time.
+    </p>
+  </header>
+
+  <section class="rounded-lg border p-4" aria-labelledby="add-day-off-title">
+    <h2 id="add-day-off-title" class="mb-3 font-medium">Add a day off</h2>
+    <form
+      novalidate
+      class="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start"
+      data-testid="day-off-form"
+      (submit)="add($event)"
+    >
+      <div class="grid gap-2">
+        <label hlmLabel for="day-off-date">Date</label>
+        <input
+          hlmInput
+          id="day-off-date"
+          type="date"
+          class="sm:w-44"
+          aria-describedby="day-off-date-errors"
+          [attr.min]="today()"
+          [formField]="dayOffForm.date"
+          [forceInvalid]="showsError(dayOffForm.date)"
+        />
+        <app-field-errors
+          errorId="day-off-date-errors"
+          [field]="dayOffForm.date"
+        />
+      </div>
+
+      <div class="grid gap-2">
+        <label hlmLabel for="day-off-staff">Who</label>
+        <hlm-native-select
+          class="w-full"
+          selectId="day-off-staff"
+          data-testid="day-off-staff"
+          [formField]="dayOffForm.staffId"
+        >
+          <option hlmNativeSelectOption value="">Whole shop</option>
+          @for (barber of barbers(); track barber.id) {
+          <option hlmNativeSelectOption [value]="barber.id">
+            {{ barber.name }}{{ barber.active ? '' : ' (inactive)' }}
+          </option>
+          }
+        </hlm-native-select>
+      </div>
+
+      <div class="grid gap-2 sm:col-span-2">
+        <label hlmLabel for="day-off-reason">Reason (optional)</label>
+        <input
+          hlmInput
+          id="day-off-reason"
+          type="text"
+          autocomplete="off"
+          placeholder="e.g. Public holiday"
+          aria-describedby="day-off-reason-errors"
+          [formField]="dayOffForm.reason"
+          [forceInvalid]="showsError(dayOffForm.reason)"
+        />
+        <app-field-errors
+          errorId="day-off-reason-errors"
+          [field]="dayOffForm.reason"
+        />
+      </div>
+
+      @if (addError(); as message) {
+      <p
+        class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2"
+        role="alert"
+        data-testid="add-error"
+      >
+        {{ message }}
+      </p>
+      }
+
+      <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <button
+          hlmBtn
+          type="submit"
+          data-testid="add-day-off"
+          [disabled]="adding() || !staff.hasValue()"
+        >
+          {{ adding() ? 'Adding…' : 'Add day off' }}
+        </button>
+        <span
+          class="text-sm text-muted-foreground"
+          aria-live="polite"
+          data-testid="added"
+          >{{ added() }}</span
+        >
+      </div>
+    </form>
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="days-off-list-title">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 id="days-off-list-title" class="font-medium">
+          {{ showsUpcoming() ? 'Upcoming' : 'Later' }}
+        </h2>
+        <p
+          class="text-sm text-muted-foreground"
+          data-testid="range-title"
+          aria-live="polite"
+        >
+          {{ title() }}
+        </p>
+      </div>
+      <nav class="flex gap-1" aria-label="Days off pages">
+        @if (!showsUpcoming()) {
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          data-testid="earlier"
+          [routerLink]="[]"
+          [queryParams]="earlierParams()"
+          >‹ Earlier</a
+        >
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          data-testid="upcoming"
+          [routerLink]="[]"
+          [queryParams]="{}"
+          >Upcoming</a
+        >
+        }
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          data-testid="later"
+          [routerLink]="[]"
+          [queryParams]="laterParams()"
+          >Later ›</a
+        >
+      </nav>
+    </div>
+
+    @if (pageError(); as message) {
+    <div hlmAlert variant="destructive" data-testid="page-error">
+      <h3 hlmAlertTitle>The day off wasn't removed</h3>
+      <p hlmAlertDescription>
+        {{ message }}
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          class="mt-2"
+          (click)="pageError.set(null)"
+        >
+          Dismiss
+        </button>
+      </p>
+    </div>
+    } @if (loadFailed()) {
+    <div hlmAlert variant="destructive" data-testid="load-error">
+      <h3 hlmAlertTitle>Couldn't load the days off</h3>
+      <p hlmAlertDescription>
+        The server didn't answer as expected.
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          class="mt-2"
+          (click)="reloadAll()"
+        >
+          Try again
+        </button>
+      </p>
+    </div>
+    } @else if (ready()) {
+    <ul
+      class="divide-y rounded-lg border"
+      aria-label="Days off"
+      data-testid="day-off-list"
+      [attr.aria-busy]="daysOff.isLoading()"
+    >
+      @for (dayOff of list(); track dayOff.id) {
+      <li
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"
+        data-testid="day-off"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="font-medium" data-testid="day-off-date">
+            {{ formatLongDate(dayOff.date) }}
+          </p>
+          <p class="text-sm text-muted-foreground" data-testid="day-off-who">
+            {{ whoOf(dayOff) }}@if (dayOff.reason) { · {{ dayOff.reason }} }
+          </p>
+        </div>
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="remove"
+          [attr.aria-label]="'Remove day off on ' + formatLongDate(dayOff.date) + ', ' + whoOf(dayOff)"
+          (click)="askRemove(dayOff)"
+        >
+          Remove
+        </button>
+      </li>
+      } @empty {
+      <li
+        class="p-6 text-center text-sm text-muted-foreground"
+        data-testid="empty"
+      >
+        No days off in these dates.
+      </li>
+      }
+    </ul>
+    } @else {
+    <div
+      class="flex flex-col gap-2"
+      data-testid="loading"
+      aria-label="Loading days off"
+      role="status"
+    >
+      <hlm-skeleton class="h-14 w-full" />
+      <hlm-skeleton class="h-14 w-full" />
+    </div>
+    }
+  </section>
+</main>
+
+<hlm-alert-dialog [state]="confirmState()" (closed)="confirmClosed()">
+  <hlm-alert-dialog-content
+    *hlmAlertDialogPortal="let ctx"
+    data-testid="confirm-dialog"
+  >
+    @if (removing(); as dayOff) {
+    <hlm-alert-dialog-header>
+      <h2 hlmAlertDialogTitle>Remove this day off?</h2>
+      <p hlmAlertDialogDescription>
+        {{ formatLongDate(dayOff.date) }}, {{ whoOf(dayOff) }}. Customers can
+        book that day again.
+      </p>
+    </hlm-alert-dialog-header>
+    @if (removeError(); as message) {
+    <p
+      class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      role="alert"
+      data-testid="remove-error"
+    >
+      {{ message }}
+    </p>
+    }
+    <hlm-alert-dialog-footer>
+      <button
+        hlmAlertDialogCancel
+        [disabled]="removeBusy()"
+        data-testid="confirm-back"
+      >
+        Back
+      </button>
+      <button
+        hlmAlertDialogAction
+        variant="destructive"
+        [disabled]="removeBusy()"
+        data-testid="confirm-remove"
+        (click)="remove()"
+      >
+        {{ removeBusy() ? 'Removing…' : 'Remove' }}
+      </button>
+    </hlm-alert-dialog-footer>
+    }
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>

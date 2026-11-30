@@ -1,0 +1,259 @@
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold tracking-tight">Services</h1>
+      <p class="text-sm text-muted-foreground">
+        What customers can book, in the order the bot lists them.
+      </p>
+    </div>
+    <button
+      hlmBtn
+      type="button"
+      data-testid="add-service"
+      [disabled]="!services.hasValue()"
+      (click)="create()"
+    >
+      Add service
+    </button>
+  </header>
+
+  @if (pageError(); as message) {
+  <div hlmAlert variant="destructive" data-testid="page-error">
+    <h2 hlmAlertTitle>The service wasn't changed</h2>
+    <p hlmAlertDescription>
+      {{ message }}
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="pageError.set(null)"
+      >
+        Dismiss
+      </button>
+    </p>
+  </div>
+  } @if (services.error()) {
+  <div hlmAlert variant="destructive" data-testid="load-error">
+    <h2 hlmAlertTitle>Couldn't load the services</h2>
+    <p hlmAlertDescription>
+      The server didn't answer as expected.
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="services.reload()"
+      >
+        Try again
+      </button>
+    </p>
+  </div>
+  } @else if (services.hasValue()) {
+  <ul
+    class="divide-y rounded-lg border"
+    aria-label="Services"
+    data-testid="service-list"
+    [attr.aria-busy]="services.isLoading()"
+  >
+    @for (service of list(); track service.id) {
+    <li
+      class="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"
+      data-testid="service"
+    >
+      <div class="min-w-0 flex-1">
+        <p class="flex flex-wrap items-center gap-2 font-medium">
+          <span class="truncate" data-testid="service-name"
+            >{{ service.name }}</span
+          >
+          @if (!service.active) {
+          <span hlmBadge variant="secondary" data-testid="inactive"
+            >Inactive</span
+          >
+          }
+        </p>
+        <p class="text-sm text-muted-foreground" data-testid="service-meta">
+          {{ service.durationMin }} min · {{ service.price | number: '1.0-0' :
+          'en-US' }} AMD · position {{ service.order }}
+        </p>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="edit"
+          [attr.aria-label]="'Edit ' + service.name"
+          (click)="edit(service)"
+        >
+          Edit
+        </button>
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="toggle-active"
+          [attr.aria-label]="(service.active ? 'Deactivate ' : 'Reactivate ') + service.name"
+          [disabled]="toggling() !== null"
+          (click)="setActive(service, !service.active)"
+        >
+          {{ toggling() === service.id ? 'Saving…' : service.active ?
+          'Deactivate' : 'Reactivate' }}
+        </button>
+      </div>
+    </li>
+    } @empty {
+    <li
+      class="p-6 text-center text-sm text-muted-foreground"
+      data-testid="empty"
+    >
+      No services yet. Add the first one customers can book.
+    </li>
+    }
+  </ul>
+  <p class="text-xs text-muted-foreground">
+    Inactive services stay on existing bookings but can't be booked any more.
+  </p>
+  } @else {
+  <div
+    class="flex flex-col gap-2"
+    data-testid="loading"
+    aria-label="Loading services"
+    role="status"
+  >
+    <hlm-skeleton class="h-16 w-full" />
+    <hlm-skeleton class="h-16 w-full" />
+  </div>
+  }
+</main>
+
+<hlm-dialog [state]="dialogState()" (closed)="closeEditor()">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" data-testid="service-dialog">
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>
+        {{ editing()?.id ? 'Edit service' : 'New service' }}
+      </h2>
+      <p hlmDialogDescription>Customers see the name, duration and price.</p>
+    </hlm-dialog-header>
+
+    <form
+      novalidate
+      class="grid gap-4"
+      data-testid="service-form"
+      (submit)="save($event)"
+    >
+      <div class="grid gap-2">
+        <label hlmLabel for="service-name">Name</label>
+        <input
+          hlmInput
+          id="service-name"
+          type="text"
+          autocomplete="off"
+          aria-describedby="service-name-errors"
+          [formField]="serviceForm.name"
+          [forceInvalid]="showsError(serviceForm.name)"
+        />
+        <app-field-errors
+          errorId="service-name-errors"
+          [field]="serviceForm.name"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div class="grid content-start gap-2">
+          <label hlmLabel for="service-duration">Duration (min)</label>
+          <input
+            hlmInput
+            id="service-duration"
+            type="number"
+            inputmode="numeric"
+            step="5"
+            aria-describedby="service-duration-errors"
+            [formField]="serviceForm.durationMin"
+            [forceInvalid]="showsError(serviceForm.durationMin)"
+          />
+          <app-field-errors
+            errorId="service-duration-errors"
+            [field]="serviceForm.durationMin"
+          />
+        </div>
+        <div class="grid content-start gap-2">
+          <label hlmLabel for="service-price">Price (AMD)</label>
+          <input
+            hlmInput
+            id="service-price"
+            type="number"
+            inputmode="numeric"
+            step="500"
+            aria-describedby="service-price-errors"
+            [formField]="serviceForm.price"
+            [forceInvalid]="showsError(serviceForm.price)"
+          />
+          <app-field-errors
+            errorId="service-price-errors"
+            [field]="serviceForm.price"
+          />
+        </div>
+      </div>
+
+      <div class="grid gap-2">
+        <label hlmLabel for="service-order">Position in the list</label>
+        <input
+          hlmInput
+          id="service-order"
+          type="number"
+          inputmode="numeric"
+          aria-describedby="service-order-hint service-order-errors"
+          [formField]="serviceForm.order"
+          [forceInvalid]="showsError(serviceForm.order)"
+        />
+        <p id="service-order-hint" class="text-xs text-muted-foreground">
+          Lower numbers come first in the bot.
+        </p>
+        <app-field-errors
+          errorId="service-order-errors"
+          [field]="serviceForm.order"
+        />
+      </div>
+
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          class="size-4 accent-primary"
+          data-testid="service-active"
+          [formField]="serviceForm.active"
+        />
+        Active (customers can book it)
+      </label>
+
+      @if (saveError(); as message) {
+      <p
+        class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        role="alert"
+        data-testid="save-error"
+      >
+        {{ message }}
+      </p>
+      }
+
+      <hlm-dialog-footer>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          [disabled]="saving()"
+          (click)="closeEditor()"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" data-testid="save" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

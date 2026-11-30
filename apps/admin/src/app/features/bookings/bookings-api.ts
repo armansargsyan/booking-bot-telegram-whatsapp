@@ -6,6 +6,7 @@ import type {
   DateRangeQuery,
 } from '@booking-bot/shared';
 import { firstValueFrom } from 'rxjs';
+import { apiErrorDetail } from '../../core/api/api-errors';
 
 /** What the owner can do with a confirmed booking. */
 export type BookingAction = 'cancel' | 'done' | 'no_show';
@@ -37,7 +38,7 @@ export function actionErrorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
     return 'Something went wrong. Please try again.';
   }
-  const detail = apiMessage(error);
+  const detail = apiErrorDetail(error);
   switch (error.status) {
     case 0:
       return "Can't reach the server. Check your connection and try again.";
@@ -55,14 +56,4 @@ export function actionErrorMessage(error: unknown): string {
     default:
       return 'The server could not update the booking. Please try again.';
   }
-}
-
-function apiMessage(error: HttpErrorResponse): string | null {
-  const body: unknown = error.error;
-  if (body && typeof body === 'object' && 'message' in body) {
-    const message = (body as { message: unknown }).message;
-    if (typeof message === 'string') return message;
-    if (Array.isArray(message)) return message.join(', ');
-  }
-  return null;
 }

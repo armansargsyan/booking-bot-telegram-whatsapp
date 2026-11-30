@@ -1,0 +1,78 @@
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
+  <header class="flex flex-col gap-2">
+    <a
+      routerLink="/staff"
+      class="w-fit text-sm text-muted-foreground hover:text-foreground"
+      data-testid="back"
+      >‹ Staff</a
+    >
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="text-2xl font-semibold tracking-tight" data-testid="title">
+        {{ barber()?.name ?? 'Barber' }} · working hours
+      </h1>
+      @if (barber()?.active === false) {
+      <span hlmBadge variant="secondary">Inactive</span>
+      }
+    </div>
+    <p class="text-sm text-muted-foreground">
+      Yerevan time. A day without hours is a day off every week; for single days
+      off use <a routerLink="/days-off" class="underline">Days off</a>.
+    </p>
+  </header>
+
+  @if (notFound()) {
+  <div hlmAlert variant="destructive" data-testid="not-found">
+    <h2 hlmAlertTitle>This barber doesn't exist</h2>
+    <p hlmAlertDescription>
+      They may have been removed.
+      <a hlmBtn variant="outline" size="sm" class="mt-2" routerLink="/staff"
+        >Back to staff</a
+      >
+    </p>
+  </div>
+  } @else if (loadFailed()) {
+  <div hlmAlert variant="destructive" data-testid="load-error">
+    <h2 hlmAlertTitle>Couldn't load the working hours</h2>
+    <p hlmAlertDescription>
+      The server didn't answer as expected.
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="reloadAll()"
+      >
+        Try again
+      </button>
+    </p>
+  </div>
+  } @else if (ready()) {
+  <section
+    class="divide-y rounded-lg border"
+    aria-label="Working week"
+    data-testid="week"
+  >
+    @for (day of days; track day.weekday) {
+    <app-working-day-editor
+      [staffId]="id()"
+      [weekday]="day.weekday"
+      [name]="day.name"
+      [intervals]="day.intervals()"
+      (savedWeek)="weekSaved($event)"
+    />
+    }
+  </section>
+  } @else {
+  <div
+    class="flex flex-col gap-2"
+    data-testid="loading"
+    aria-label="Loading working hours"
+    role="status"
+  >
+    <hlm-skeleton class="h-12 w-full" />
+    <hlm-skeleton class="h-12 w-full" />
+    <hlm-skeleton class="h-12 w-full" />
+  </div>
+  }
+</main>
