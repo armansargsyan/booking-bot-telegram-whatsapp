@@ -118,7 +118,11 @@ export class FirebaseAuthClient extends AuthClient {
         this.config;
       const app = initializeApp({
         apiKey: apiKey || (authEmulatorHost ? EMULATOR_API_KEY : undefined),
-        authDomain: authDomain || undefined,
+        // Popups need an authDomain even against the emulator (which serves
+        // the handler itself); the project's default domain does.
+        authDomain:
+          authDomain ||
+          (authEmulatorHost ? `${projectId}.firebaseapp.com` : undefined),
         projectId,
         appId: appId || undefined,
       });

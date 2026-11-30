@@ -21,7 +21,11 @@ type Claims = Record<string, unknown>;
 
 /** A tiny stand-in for the Firebase SDK: no network, records what it was asked. */
 function fakeSdk() {
-  const calls = { initializeApp: 0, connectAuthEmulator: [] as string[] };
+  const calls = {
+    initializeApp: 0,
+    connectAuthEmulator: [] as string[],
+    options: {} as Record<string, unknown>,
+  };
   let tokenListener: ((user: unknown) => void) | undefined;
   let claims: Claims | Error = {};
   const auth = {
@@ -30,8 +34,9 @@ function fakeSdk() {
   };
   const sdk = {
     app: {
-      initializeApp: () => {
+      initializeApp: (options: Record<string, unknown>) => {
         calls.initializeApp++;
+        calls.options = options;
         return {};
       },
     },
@@ -154,6 +159,11 @@ describe('FirebaseAuthClient', () => {
     expect(client.configured).toBe(true);
     await client.getIdToken();
     expect(fake.calls.connectAuthEmulator).toEqual(['http://127.0.0.1:9099']);
+    // signInWithPopup asserts an authDomain even with the emulator.
+    expect(fake.calls.options).toMatchObject({
+      authDomain: 'demo-project.firebaseapp.com',
+      projectId: 'demo-project',
+    });
   });
 
   it('a production build ignores the emulator host', () => {
