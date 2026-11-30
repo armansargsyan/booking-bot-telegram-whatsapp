@@ -30,7 +30,12 @@ import { ADMIN_LIMITS } from '../../core/api/admin-limits';
 import { saveErrorMessage } from '../../core/api/api-errors';
 import { FieldErrors, showsError } from '../../core/forms/field-errors';
 import { StaffApi } from './staff-api';
-import { intervalError, nextInterval, sortIntervals } from './working-hours';
+import {
+  intervalError,
+  nextInterval,
+  sameIntervals,
+  sortIntervals,
+} from './working-hours';
 
 interface DayModel {
   intervals: TimeInterval[];
@@ -144,7 +149,7 @@ const daySchema = schema<DayModel>((path) => {
           size="sm"
           type="submit"
           data-testid="save-day"
-          [disabled]="saving() || !dayForm().dirty()"
+          [disabled]="saving() || !changed()"
         >
           {{ saving() ? 'Saving…' : 'Save' }}
         </button>
@@ -181,9 +186,17 @@ export class WorkingDayEditor {
   });
   protected readonly error = signal<string | null>(null);
   private readonly justSaved = signal(false);
+  /**
+   * Edited away from the saved intervals. By value, not the form's dirty
+   * flag: the parent hands in the saved week right after a save, and
+   * replacing the model that way leaves the form dirty in a real browser.
+   */
+  protected readonly changed = computed(
+    () => !sameIntervals(this.model().intervals, this.intervals()),
+  );
   /** "Saved" until the next edit. */
   protected readonly saved = computed(
-    () => this.justSaved() && !this.dayForm().dirty(),
+    () => this.justSaved() && !this.changed(),
   );
   /** Room for one more interval (at most 6, and not after 23:59). */
   protected readonly next = computed(() =>
@@ -227,6 +240,9 @@ export class WorkingDayEditor {
           this.weekday(),
           intervals,
         );
+        // Re-enable first: a reset while the fields are disabled (saving)
+        // doesn't clear their dirty state, so "Saved" would never show.
+        this.saving.set(false);
         this.model.set({ intervals });
         this.dayForm().reset();
         this.justSaved.set(true);
