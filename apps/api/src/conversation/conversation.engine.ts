@@ -30,8 +30,10 @@ import {
   ConversationRepository,
 } from './conversation.repository';
 import { formatDate, formatDateTime, formatPrice, formatTime } from './format';
+import { FreeTextPlanner } from './free-text';
 import type { InboundMessage, OutboundMessage, ReplyOption } from './messaging';
 import { encode, parse, type Payload, type ReminderAction } from './payloads';
+import type { Step } from './step';
 
 /** At most this many bookable dates are offered at once. */
 const MAX_DATES = 7;
@@ -65,13 +67,6 @@ interface Context {
   claim: () => Promise<void>;
 }
 
-/** Where the conversation goes next, plus a note to show above the step. */
-interface Step {
-  state: ConversationState;
-  draft: ConversationDraft;
-  notice?: string;
-}
-
 /**
  * The channel-agnostic chat flow (docs/PLAN.md → Conversation state machine):
  * book (service → barber or "any" → date → time → confirm), and my bookings →
@@ -96,6 +91,7 @@ export class ConversationEngine {
     private readonly availability: AvailabilityService,
     private readonly booking: BookingService,
     private readonly clock: Clock,
+    private readonly freeText: FreeTextPlanner,
   ) {}
 
   /**
@@ -170,8 +166,8 @@ export class ConversationEngine {
       case 'command':
         return this.command(message.command);
       case 'text':
-        // Free text is understood from #16 on; until then, the buttons.
-        return { ...current, notice: 'Please use the buttons below.' };
+        // Understood by the AI layer when configured, else the buttons.
+        return this.freeText.plan(ctx, message.text, current);
       case 'button': {
         const payload = parse(message.payload);
         if (!payload) return { ...current, notice: STALE };
@@ -539,7 +535,7 @@ export class ConversationEngine {
 
   private async renderStep(
     ctx: Context,
-    { state, draft }: Step,
+    { state, draft, slotStarts }: Step,
   ): Promise<OutboundMessage | { fallback: Step }> {
     const { business, businessId } = ctx;
     const tz = business.timezone;
@@ -647,10 +643,19 @@ export class ConversationEngine {
             `No free times left on ${formatDate(draft.date, tz)}.`,
           );
         }
+        // Free text asked for certain times: offer those still free (all of
+        // the day's if they went meanwhile).
+        const wanted = slotStarts
+          ? slots.filter((slot) => slotStarts.includes(slot.startAt.getTime()))
+          : [];
+        const offered = wanted.length > 0 ? wanted : slots;
+        const gone = slotStarts !== undefined && wanted.length === 0;
         return {
-          text: `${formatDate(draft.date, tz)}: which time?`,
+          text: gone
+            ? `${formatDate(draft.date, tz)}: those times were just taken. Here are the free times now:`
+            : `${formatDate(draft.date, tz)}: which time?`,
           options: [
-            ...slots.slice(0, MAX_SLOTS).map((slot) => ({
+            ...offered.slice(0, MAX_SLOTS).map((slot) => ({
               id: encode({ type: 'slot', startAt: slot.startAt }),
               label: formatTime(slot.startAt, tz),
             })),

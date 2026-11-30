@@ -26,6 +26,12 @@ const randomSecret = shaped(
 const digits = shaped(/^\d+$/, 'numeric');
 const hostPort = shaped(/^[^\s:]+:\d{1,5}$/, 'host:port');
 
+/**
+ * A current small, cheap model with structured outputs (strict JSON schema);
+ * an intent is a short classification, so mini is plenty (docs/PLAN.md → AI).
+ */
+export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+
 const WHATSAPP_KEYS = [
   'WHATSAPP_TOKEN',
   'WHATSAPP_PHONE_NUMBER_ID',
@@ -103,6 +109,11 @@ export const envSchema = z.object({
 
   // Free-text booking (M3): optional; without it the bot uses buttons only.
   OPENAI_API_KEY: shaped(/^sk-\S{20,}$/, 'an OpenAI API key (sk-…)').optional(),
+  // The model that reads free text into a booking intent (structured outputs).
+  OPENAI_MODEL: shaped(
+    /^[A-Za-z0-9._:-]{1,100}$/,
+    'an OpenAI model id',
+  ).default(DEFAULT_OPENAI_MODEL),
 });
 
 export type Env = z.infer<typeof envSchema>;

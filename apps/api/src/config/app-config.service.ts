@@ -28,6 +28,8 @@ export interface WhatsAppConfig {
 
 export interface OpenAiConfig {
   apiKey: string;
+  /** e.g. `gpt-5.4-mini` (OPENAI_MODEL, with a default). */
+  model: string;
 }
 
 /**
@@ -92,7 +94,7 @@ export class AppConfigService {
 
   get openai(): OpenAiConfig | null {
     const apiKey = this.get('OPENAI_API_KEY');
-    return apiKey ? { apiKey } : null;
+    return apiKey ? { apiKey, model: this.get('OPENAI_MODEL') } : null;
   }
 
   private get<K extends keyof Env>(key: K): Env[K] {

@@ -19,6 +19,7 @@ import {
   FakeHours,
   FakeServices,
   FakeStaff,
+  fakeFreeTextPlanner,
   Store,
 } from '../testing/fakes';
 import { ConversationEngine } from './conversation.engine';
@@ -109,6 +110,7 @@ describe('conversation engine', () => {
       availability,
       bookingService as unknown as BookingService,
       clock,
+      fakeFreeTextPlanner(d, availability),
     );
     service = new ConversationService(engine, {
       businessId: B,

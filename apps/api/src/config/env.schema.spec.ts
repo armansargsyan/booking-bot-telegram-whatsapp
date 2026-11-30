@@ -34,6 +34,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'development',
       PORT: 3000,
       BUSINESS_ID: 'fade-and-co',
+      OPENAI_MODEL: 'gpt-5.4-mini',
     });
   });
 
@@ -46,6 +47,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'production',
       PORT: '8080',
       OPENAI_API_KEY: 'sk-' + 'f'.repeat(24),
+      OPENAI_MODEL: 'gpt-5.4-nano',
       GOOGLE_APPLICATION_CREDENTIALS: '/tmp/fake.json',
       BUSINESS_ID: 'fade-and-co',
     };
@@ -213,6 +215,7 @@ describe('validateEnv', () => {
       WHATSAPP_VERIFY_TOKEN: 'tiny',
       WHATSAPP_APP_SECRET: 'zz-not-hex-zz',
       OPENAI_API_KEY: 'pk-not-openai-key-value',
+      OPENAI_MODEL: 'gpt 5 with spaces',
       FIRESTORE_EMULATOR_HOST: 'localhost',
     };
     const message = errorOf({ ...minimal, ...bad });

@@ -42,6 +42,8 @@ export default {
           entryPath: './src/telegram-webhook.ts',
         },
         { entryName: 'telegram-poll', entryPath: './src/telegram-poll.ts' },
+        // eval-intents.js: the live free-text eval (npx nx eval-intents api).
+        { entryName: 'eval-intents', entryPath: './src/eval-intents.ts' },
       ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],
