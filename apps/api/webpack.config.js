@@ -31,9 +31,11 @@ export default {
       target: 'node',
       compiler: 'tsc',
       main: './src/main.ts',
-      // seed-demo.js: resets the demo barbershop (npx nx seed-demo api).
       additionalEntryPoints: [
+        // seed-demo.js: resets the demo barbershop (npx nx seed-demo api).
         { entryName: 'seed-demo', entryPath: './src/seed-demo.ts' },
+        // grant-owner.js: npx nx grant-owner api -- <email>
+        { entryName: 'grant-owner', entryPath: './src/grant-owner.ts' },
       ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],

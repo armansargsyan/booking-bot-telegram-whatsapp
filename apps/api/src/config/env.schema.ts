@@ -32,6 +32,10 @@ const WHATSAPP_KEYS = [
   'WHATSAPP_VERIFY_TOKEN',
   'WHATSAPP_APP_SECRET',
 ] as const;
+const EMULATOR_KEYS = [
+  'FIREBASE_AUTH_EMULATOR_HOST',
+  'FIRESTORE_EMULATOR_HOST',
+] as const;
 const TELEGRAM_KEYS = [
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_WEBHOOK_SECRET',
@@ -103,7 +107,18 @@ function groupProblems(input: Record<string, unknown>): string[] {
         : `${key}: is required when ${present} is set`,
     );
   };
-  return [...group(TELEGRAM_KEYS, production), ...group(WHATSAPP_KEYS, false)];
+  // With an emulator host set, the Admin SDK accepts unsigned ID tokens and
+  // talks to a local database: never in production.
+  const emulators = production
+    ? EMULATOR_KEYS.filter((key) => input[key] !== undefined).map(
+        (key) => `${key}: must not be set in production`,
+      )
+    : [];
+  return [
+    ...group(TELEGRAM_KEYS, production),
+    ...group(WHATSAPP_KEYS, false),
+    ...emulators,
+  ];
 }
 
 /**

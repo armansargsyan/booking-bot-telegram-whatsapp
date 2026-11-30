@@ -25,6 +25,17 @@ npm start                              # api on :3000, admin on :4200 (proxies /
 npx nx run-many -t lint test build     # all checks
 ```
 
+### Admin access
+
+The admin API (`/api/admin/*`) needs a Firebase ID token with the owner role. After signing in to the admin once, make yourself the owner:
+
+```sh
+npx nx grant-owner api -- you@example.com            # Auth emulator (FIREBASE_AUTH_EMULATOR_HOST set)
+npx nx grant-owner api -- you@example.com --confirm  # the real project
+```
+
+Then sign out and in again.
+
 ### Firebase
 
 The emulators need Java 21+ (the scripts run a pinned Firebase CLI through `npx`; install it globally and run `firebase login` only to deploy). The project is set in `.firebaserc` (`booking-bot-demo-as`), with Firestore in `europe-west1`.
