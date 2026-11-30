@@ -102,12 +102,13 @@ Issues labeled **`manual`** are for Arman (console sign-ups, tokens, recordings)
 
 ## NestJS conventions
 
-- One feature module per domain (`apps/api/src/<feature>/{*.module,*.controller,*.service}.ts`), e.g. `booking`, `availability`, `conversation`, `telegram`, `whatsapp`, `ai`, `reminders`, `admin`. Controllers stay thin; logic lives in services.
+- One feature module per domain (`apps/api/src/<feature>/{*.module,*.controller,*.service}.ts`), e.g. `business`, `bookings` (reads), `availability` (slots + `BookingService`, the only writer of bookings), `customers`, `conversation`, `telegram`, `whatsapp`, `ai`, `reminders`, `admin`. Controllers stay thin; logic lives in services.
 - Request/response shapes are defined in `libs/shared` and used as controller return types.
 - Validate all input at the boundary (DTO + validation pipe). Never trust client data — chat messages, button payloads and LLM output included.
 - Config/secrets only through `AppConfigService` (`apps/api/src/config`): every env var is declared and validated in `env.schema.ts` (zod) at startup, and optional channels return `null` when unset. Never read `process.env` elsewhere (the only exception is Nx tooling such as `NX_READY_SIGNAL_SOCKET` in `main.ts`), never hard-code keys, never log them, never return them in responses.
 - External providers (Firebase Admin, Telegram, WhatsApp, OpenAI) go behind an injectable service interface so they are swappable and mockable in tests. Channels implement `MessagingAdapter`.
-- Bookings are created/changed only inside Firestore transactions that re-check availability (no double booking). Webhook and reminder handlers must be idempotent (retries happen).
+- Bookings are created/changed only through `BookingService`, whose Firestore transactions re-check availability: slot locks, the barber's overlapping bookings, days off, and that the barber is active and offers the service (no double booking; the one documented gap, working-hours edits racing a booking, is in docs/PLAN.md). Webhook and reminder handlers must be idempotent (retries happen).
+- Read the time from the injected `Clock` (`common/clock.ts`), never `new Date()` in domain code; tests use `FixedClock`.
 - Throw Nest `HttpException` subclasses; don't leak stack traces or provider errors to clients or chat users.
 
 ## Auth, roles and webhooks (planned — lands with its issues)
