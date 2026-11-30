@@ -55,6 +55,7 @@ npx nx affected -t lint test build
 npx nx format:write              # Prettier
 npm run emulators                # Firebase Auth :9099 + Firestore :8080 (UI :4000), data kept in .emulator-data/; needs Java 21+
 npm run emulators:reset          # wipe the saved emulator data
+npx nx seed-demo api             # reset the demo barbershop (emulator if FIRESTORE_EMULATOR_HOST is set; -- --confirm for the real project)
 npx nx g @spartan-ng/cli:ui <primitive>   # add a spartan component to libs/ui
 npx nx g @nx/angular:component …          # prefer Nx generators for scaffolding
 ```
@@ -105,7 +106,7 @@ Issues labeled **`manual`** are for Arman (console sign-ups, tokens, recordings)
 - One feature module per domain (`apps/api/src/<feature>/{*.module,*.controller,*.service}.ts`), e.g. `business`, `bookings` (reads), `availability` (slots + `BookingService`, the only writer of bookings), `customers`, `conversation`, `telegram`, `whatsapp`, `ai`, `reminders`, `admin`. Controllers stay thin; logic lives in services.
 - Request/response shapes are defined in `libs/shared` and used as controller return types.
 - Validate all input at the boundary (DTO + validation pipe). Never trust client data — chat messages, button payloads and LLM output included.
-- Config/secrets only through `AppConfigService` (`apps/api/src/config`): every env var is declared and validated in `env.schema.ts` (zod) at startup, and optional channels return `null` when unset. Never read `process.env` elsewhere (the only exception is Nx tooling such as `NX_READY_SIGNAL_SOCKET` in `main.ts`), never hard-code keys, never log them, never return them in responses.
+- Config/secrets only through `AppConfigService` (`apps/api/src/config`): every env var is declared and validated in `env.schema.ts` (zod) at startup, and optional channels return `null` when unset. Never read `process.env` elsewhere (exceptions: Nx tooling such as `NX_READY_SIGNAL_SOCKET` in `main.ts`, and script entry points like `seed-demo.ts` that hand `process.env` straight to schema validation), never hard-code keys, never log them, never return them in responses.
 - External providers (Firebase Admin, Telegram, WhatsApp, OpenAI) go behind an injectable service interface so they are swappable and mockable in tests. Channels implement `MessagingAdapter`.
 - Bookings are created/changed only through `BookingService`, whose Firestore transactions re-check availability: slot locks, the barber's overlapping bookings, days off, and that the barber is active and offers the service (no double booking; the one documented gap, working-hours edits racing a booking, is in docs/PLAN.md). Webhook and reminder handlers must be idempotent (retries happen).
 - Read the time from the injected `Clock` (`common/clock.ts`), never `new Date()` in domain code; tests use `FixedClock`.

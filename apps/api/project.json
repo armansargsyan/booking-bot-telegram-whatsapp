@@ -81,6 +81,17 @@
         "command": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-booking-bot-test \"npx vitest run --config apps/api/vitest.config.mts firestore.spec --no-file-parallelism\"",
         "cwd": "{workspaceRoot}"
       }
+    },
+    "seed-demo": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "metadata": {
+        "description": "Resets the demo barbershop (Fade & Co): the emulator when FIRESTORE_EMULATOR_HOST is set, a real project only with -- --confirm."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/seed-demo.js",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }
