@@ -1,12 +1,18 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app/app.module';
+import { configureApp } from './app/configure-app';
 import { AppConfigService } from './config/app-config.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // bodyParser: false — configureApp registers the JSON parser itself, after
+  // the webhook's secret check.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
   const globalPrefix = 'api';
-  app.setGlobalPrefix(globalPrefix);
+  configureApp(app);
   // SIGTERM (Cloud Run) runs onApplicationShutdown, e.g. closing Firestore.
   app.enableShutdownHooks();
   const port = app.get(AppConfigService).port;

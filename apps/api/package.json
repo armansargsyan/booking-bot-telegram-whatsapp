@@ -9,6 +9,7 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "firebase-admin": "^14.5.1",
+    "grammy": "^1.48.0",
     "luxon": "^3.7.2",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",

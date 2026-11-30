@@ -50,6 +50,11 @@ export class AppConfigService {
     return this.get('BUSINESS_ID');
   }
 
+  /** True when FIRESTORE_EMULATOR_HOST is set (local development). */
+  get firestoreEmulated(): boolean {
+    return this.get('FIRESTORE_EMULATOR_HOST') !== undefined;
+  }
+
   get firebase(): FirebaseConfig {
     return { projectId: this.get('FIREBASE_PROJECT_ID') };
   }
