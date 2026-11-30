@@ -42,7 +42,9 @@
   --destructive: oklch(0.53 0.23 27.325);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  /* Darker than the zinc default (0.705) so focus rings (the solid
+     border-ring / ring-ring part) reach 3:1 against light surfaces. */
+  --ring: oklch(0.552 0.016 285.938);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.21 0.006 285.885);
@@ -50,7 +52,7 @@
   --sidebar-accent: oklch(0.967 0.001 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --sidebar-ring: oklch(0.552 0.016 285.938);
 
   /* Booking statuses (calendar blocks, legend, details). Used as borders,
      dots and 10–15% tints behind foreground text. */

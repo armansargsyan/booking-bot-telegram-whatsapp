@@ -1,4 +1,4 @@
-<main class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6">
+<div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6">
   <header
     class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
   >
@@ -105,7 +105,7 @@
         variant="outline"
         size="sm"
         type="button"
-        class="mt-2"
+        class="mt-2 flex w-fit"
         (click)="dismissPageError()"
       >
         Dismiss
@@ -113,22 +113,11 @@
     </p>
   </div>
   } @if (loadFailed()) {
-  <div hlmAlert variant="destructive" data-testid="load-error">
-    <h2 hlmAlertTitle>Couldn't load the bookings</h2>
-    <p hlmAlertDescription>
-      The server didn't answer as expected.
-      <button
-        hlmBtn
-        variant="outline"
-        size="sm"
-        type="button"
-        class="mt-2"
-        (click)="reloadAll()"
-      >
-        Try again
-      </button>
-    </p>
-  </div>
+  <app-load-error
+    data-testid="load-error"
+    heading="Couldn't load the bookings"
+    (retry)="reloadAll()"
+  />
   } @else if (currentView() === 'day') { @if (day(); as grid) { @if
   (grid.columns.length === 0) {
   <p
@@ -201,7 +190,7 @@
             <li>
               <button
                 type="button"
-                class="absolute flex flex-col overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50"
+                class="absolute flex flex-col overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
                 [class]="STATUS_META[item.booking.status].block"
                 [class.line-through]="item.booking.status === 'cancelled'"
                 [style.top.px]="(item.top * HOUR_HEIGHT_PX) / 60"
@@ -227,12 +216,8 @@
     </div>
   </div>
   } } @else {
-  <div
-    class="flex flex-col gap-2"
-    data-testid="loading"
-    aria-label="Loading bookings"
-    role="status"
-  >
+  <div class="flex flex-col gap-2" data-testid="loading" role="status">
+    <span class="sr-only">Loading bookings…</span>
     <hlm-skeleton class="h-10 w-full" />
     <hlm-skeleton class="h-64 w-full" />
   </div>
@@ -261,7 +246,7 @@
           [class.bg-muted]="weekDay.date === today()"
         >
           <a
-            class="rounded-sm hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            class="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             [routerLink]="[]"
             [queryParams]="{ view: 'day', date: weekDay.date }"
             [attr.aria-current]="weekDay.date === today() ? 'date' : null"
@@ -273,7 +258,7 @@
           <li>
             <button
               type="button"
-              class="flex w-full flex-col rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50"
+              class="flex w-full flex-col rounded-md border-l-4 px-2 py-1 text-left text-xs leading-4 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring"
               [class]="STATUS_META[item.booking.status].block"
               [class.line-through]="item.booking.status === 'cancelled'"
               [attr.aria-label]="blockLabel(item)"
@@ -296,17 +281,13 @@
     </ol>
   </div>
   } @else {
-  <div
-    class="flex flex-col gap-2"
-    data-testid="loading"
-    aria-label="Loading bookings"
-    role="status"
-  >
+  <div class="flex flex-col gap-2" data-testid="loading" role="status">
+    <span class="sr-only">Loading bookings…</span>
     <hlm-skeleton class="h-10 w-full" />
     <hlm-skeleton class="h-64 w-full" />
   </div>
   } }
-</main>
+</div>
 
 <hlm-dialog [state]="detailsState()" (closed)="detailsClosed()">
   <hlm-dialog-content *hlmDialogPortal="let ctx" data-testid="booking-details">

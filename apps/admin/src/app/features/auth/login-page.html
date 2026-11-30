@@ -1,4 +1,6 @@
-<main class="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
+<main
+  class="relative flex min-h-dvh items-center justify-center bg-muted/40 p-4 pt-16"
+>
   <section hlmCard class="w-full max-w-sm">
     <div hlmCardHeader>
       <h1 hlmCardTitle class="text-xl">Fade &amp; Co Admin</h1>
@@ -33,4 +35,6 @@
       </button>
     </div>
   </section>
+  <!-- After the card in the DOM: the main action is the first tab stop. -->
+  <app-theme-toggle class="absolute top-3 right-3" />
 </main>

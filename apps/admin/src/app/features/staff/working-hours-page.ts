@@ -16,6 +16,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { STAFF_URL } from '../../core/api/admin-resources';
+import { LoadError } from '../../core/ui/load-error';
 import { workingWeekUrl } from './staff-api';
 import { WorkingDayEditor } from './working-day-editor';
 import { sameIntervals, WEEKDAY_NAMES } from './working-hours';
@@ -27,6 +28,7 @@ import { sameIntervals, WEEKDAY_NAMES } from './working-hours';
 @Component({
   selector: 'app-working-hours-page',
   imports: [
+    LoadError,
     HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,

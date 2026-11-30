@@ -1,7 +1,14 @@
-<main class="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
+<main
+  class="relative flex min-h-dvh items-center justify-center bg-muted/40 p-4 pt-16"
+>
   <section hlmCard class="w-full max-w-sm" aria-live="polite">
     <div hlmCardHeader>
-      @if (access() === 'error') {
+      @if (access() === 'loading') {
+      <h1 hlmCardTitle class="text-xl" data-testid="title">
+        Checking your access…
+      </h1>
+      <p hlmCardDescription>Asking the admin API about this account.</p>
+      } @else if (access() === 'error') {
       <h1 hlmCardTitle class="text-xl" data-testid="title">
         Couldn't check your access
       </h1>
@@ -42,4 +49,6 @@
       </button>
     </div>
   </section>
+  <!-- After the card in the DOM: the main action is the first tab stop. -->
+  <app-theme-toggle class="absolute top-3 right-3" />
 </main>

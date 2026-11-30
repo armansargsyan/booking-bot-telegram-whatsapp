@@ -1,4 +1,4 @@
-<main class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
+<div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="min-w-0">
       <h1 class="text-2xl font-semibold tracking-tight">Services</h1>
@@ -27,7 +27,7 @@
         variant="outline"
         size="sm"
         type="button"
-        class="mt-2"
+        class="mt-2 flex w-fit"
         (click)="pageError.set(null)"
       >
         Dismiss
@@ -35,22 +35,11 @@
     </p>
   </div>
   } @if (services.error()) {
-  <div hlmAlert variant="destructive" data-testid="load-error">
-    <h2 hlmAlertTitle>Couldn't load the services</h2>
-    <p hlmAlertDescription>
-      The server didn't answer as expected.
-      <button
-        hlmBtn
-        variant="outline"
-        size="sm"
-        type="button"
-        class="mt-2"
-        (click)="services.reload()"
-      >
-        Try again
-      </button>
-    </p>
-  </div>
+  <app-load-error
+    data-testid="load-error"
+    heading="Couldn't load the services"
+    (retry)="services.reload()"
+  />
   } @else if (services.hasValue()) {
   <ul
     class="divide-y rounded-lg border"
@@ -119,17 +108,13 @@
     Inactive services stay on existing bookings but can't be booked any more.
   </p>
   } @else {
-  <div
-    class="flex flex-col gap-2"
-    data-testid="loading"
-    aria-label="Loading services"
-    role="status"
-  >
+  <div class="flex flex-col gap-2" data-testid="loading" role="status">
+    <span class="sr-only">Loading services…</span>
     <hlm-skeleton class="h-16 w-full" />
     <hlm-skeleton class="h-16 w-full" />
   </div>
   }
-</main>
+</div>
 
 <hlm-dialog [state]="dialogState()" (closed)="closeEditor()">
   <hlm-dialog-content *hlmDialogPortal="let ctx" data-testid="service-dialog">
