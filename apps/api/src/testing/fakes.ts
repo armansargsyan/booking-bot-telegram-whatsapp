@@ -195,6 +195,18 @@ export class FakeBookings extends BookingsRepository {
       )
       .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   }
+  async listDueReminders(_b: string, after: Date, until: Date) {
+    return this.d.bookings
+      .filter(
+        (b) =>
+          b.status === 'confirmed' &&
+          b.reminderSentAt === null &&
+          b.startAt > after &&
+          b.startAt <= until,
+      )
+      .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
+      .map((b) => structuredClone(b));
+  }
 }
 
 export class FakeCustomers extends CustomersRepository {
@@ -366,6 +378,41 @@ export class FakeBookingService {
     booking.status = status;
     booking.cancelledBy = null;
     return booking;
+  }
+
+  /** Same rules as BookingService.claimReminder, on the store. */
+  async claimReminder(
+    _businessId: string,
+    bookingId: string,
+    window: { after: Date; until: Date; leadMin: number },
+    options: { now?: Date } = {},
+  ): Promise<Booking | null> {
+    this.maybeLose();
+    const booking = this.d.bookings.find((b) => b.id === bookingId);
+    if (
+      !booking ||
+      booking.status !== 'confirmed' ||
+      booking.reminderSentAt !== null ||
+      booking.startAt <= window.after ||
+      booking.startAt > window.until ||
+      booking.updatedAt.getTime() >
+        booking.startAt.getTime() - window.leadMin * 60_000
+    ) {
+      return null;
+    }
+    booking.reminderSentAt = options.now ?? new Date();
+    return structuredClone(booking);
+  }
+
+  async releaseReminder(
+    _businessId: string,
+    bookingId: string,
+    claimedAt: Date,
+  ): Promise<void> {
+    const booking = this.d.bookings.find((b) => b.id === bookingId);
+    if (booking?.reminderSentAt?.getTime() === claimedAt.getTime()) {
+      booking.reminderSentAt = null;
+    }
   }
 
   private owned(

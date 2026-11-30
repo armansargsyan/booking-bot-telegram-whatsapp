@@ -11,6 +11,14 @@ export interface TelegramConfig {
   webhookSecret: string;
 }
 
+/** Who may call the reminders endpoint (Cloud Scheduler's OIDC token). */
+export interface SchedulerConfig {
+  /** The `aud` the token must carry: the endpoint URL. */
+  audience: string;
+  /** The service account the scheduler job signs as. */
+  serviceAccount: string;
+}
+
 export interface WhatsAppConfig {
   token: string;
   phoneNumberId: string;
@@ -63,6 +71,13 @@ export class AppConfigService {
     const botToken = this.get('TELEGRAM_BOT_TOKEN');
     const webhookSecret = this.get('TELEGRAM_WEBHOOK_SECRET');
     return botToken && webhookSecret ? { botToken, webhookSecret } : null;
+  }
+
+  /** `null` outside production when unset: the endpoint needs no token then. */
+  get scheduler(): SchedulerConfig | null {
+    const audience = this.get('SCHEDULER_AUDIENCE');
+    const serviceAccount = this.get('SCHEDULER_SERVICE_ACCOUNT');
+    return audience && serviceAccount ? { audience, serviceAccount } : null;
   }
 
   get whatsapp(): WhatsAppConfig | null {
