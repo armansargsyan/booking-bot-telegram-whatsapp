@@ -32,6 +32,9 @@ const hostPort = shaped(/^[^\s:]+:\d{1,5}$/, 'host:port');
  */
 export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 
+/** The language the reminder template is created in (WHATSAPP_TEMPLATE_LANG). */
+export const DEFAULT_WHATSAPP_TEMPLATE_LANG = 'en';
+
 const WHATSAPP_KEYS = [
   'WHATSAPP_TOKEN',
   'WHATSAPP_PHONE_NUMBER_ID',
@@ -106,6 +109,17 @@ export const envSchema = z.object({
     /^[a-f0-9]{32}$/i,
     'a 32-character hex app secret',
   ).optional(),
+  // The approved message template for reminders outside WhatsApp's 24-hour
+  // customer-service window (docs/PLAN.md → Reminders), and its language.
+  // Optional: without it those reminders are skipped. Needs WhatsApp set.
+  WHATSAPP_REMINDER_TEMPLATE: shaped(
+    /^[a-z0-9_]{1,512}$/,
+    'a template name (lowercase letters, digits and _)',
+  ).optional(),
+  WHATSAPP_TEMPLATE_LANG: shaped(
+    /^[a-z]{2,3}(_[A-Z]{2})?$/,
+    'a template language code such as en or en_US',
+  ).default(DEFAULT_WHATSAPP_TEMPLATE_LANG),
 
   // Free-text booking (M3): optional; without it the bot uses buttons only.
   OPENAI_API_KEY: shaped(/^sk-\S{20,}$/, 'an OpenAI API key (sk-…)').optional(),
@@ -144,10 +158,17 @@ function groupProblems(input: Record<string, unknown>): string[] {
         (key) => `${key}: must not be set in production`,
       )
     : [];
+  // The reminder template is only used through WhatsApp.
+  const template =
+    input['WHATSAPP_REMINDER_TEMPLATE'] !== undefined &&
+    WHATSAPP_KEYS.some((key) => input[key] === undefined)
+      ? ['WHATSAPP_REMINDER_TEMPLATE: needs the WhatsApp variables set too']
+      : [];
   return [
     ...group(TELEGRAM_KEYS, production),
     ...group(SCHEDULER_KEYS, production),
     ...group(WHATSAPP_KEYS, false),
+    ...template,
     ...emulators,
   ];
 }

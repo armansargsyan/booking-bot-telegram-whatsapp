@@ -31,7 +31,7 @@ import {
   fakeFreeTextPlanner,
   Store,
 } from '../testing/fakes';
-import { ProcessedUpdatesRepository } from './processed-updates.repository';
+import { ProcessedUpdatesRepository } from '../webhooks/processed-updates.repository';
 import { TelegramAdapter } from './telegram.adapter';
 import { TelegramClient, type WebhookInfo } from './telegram.client';
 import { TelegramController } from './telegram.controller';

@@ -7,12 +7,17 @@ import {
 } from '../reminders/scheduler.guard';
 import { WEBHOOK_PATH } from '../telegram/webhook-job';
 import { telegramSecretMiddleware } from '../telegram/telegram-secret.middleware';
+import {
+  WHATSAPP_WEBHOOK_PATH,
+  whatsappWebhookMiddleware,
+} from '../whatsapp/whatsapp-webhook.middleware';
 
 /**
  * HTTP setup shared by main.ts and the HTTP tests. The app must be created
- * with `bodyParser: false`: the webhook's secret check and the reminders
- * endpoint's scheduler-token check run before the JSON parser, so an
- * unverified body is never parsed.
+ * with `bodyParser: false`: the Telegram webhook's secret check, the WhatsApp
+ * webhook's signature check (on the raw bytes, which it then parses itself)
+ * and the reminders endpoint's scheduler-token check run before the JSON
+ * parser, so an unverified body is never parsed.
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');
@@ -20,6 +25,10 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(
     WEBHOOK_PATH,
     telegramSecretMiddleware(() => config.telegram?.webhookSecret ?? null),
+  );
+  app.use(
+    WHATSAPP_WEBHOOK_PATH,
+    whatsappWebhookMiddleware(() => config.whatsapp?.appSecret ?? null),
   );
   // Resolved on first use, so apps without RemindersModule (tests) still boot;
   // if it's missing there, the request fails closed (500).

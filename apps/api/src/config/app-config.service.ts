@@ -24,6 +24,11 @@ export interface WhatsAppConfig {
   phoneNumberId: string;
   verifyToken: string;
   appSecret: string;
+  /**
+   * The approved template for reminders outside the 24-hour window, or
+   * `null` (WHATSAPP_REMINDER_TEMPLATE unset: those reminders are skipped).
+   */
+  reminderTemplate: { name: string; language: string } | null;
 }
 
 export interface OpenAiConfig {
@@ -87,8 +92,17 @@ export class AppConfigService {
     const phoneNumberId = this.get('WHATSAPP_PHONE_NUMBER_ID');
     const verifyToken = this.get('WHATSAPP_VERIFY_TOKEN');
     const appSecret = this.get('WHATSAPP_APP_SECRET');
+    const template = this.get('WHATSAPP_REMINDER_TEMPLATE');
     return token && phoneNumberId && verifyToken && appSecret
-      ? { token, phoneNumberId, verifyToken, appSecret }
+      ? {
+          token,
+          phoneNumberId,
+          verifyToken,
+          appSecret,
+          reminderTemplate: template
+            ? { name: template, language: this.get('WHATSAPP_TEMPLATE_LANG') }
+            : null,
+        }
       : null;
   }
 

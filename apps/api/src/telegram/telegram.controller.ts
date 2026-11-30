@@ -10,7 +10,7 @@ import {
 import type { Update } from 'grammy/types';
 import { Public } from '../auth/decorators';
 import { AppConfigService } from '../config/app-config.service';
-import { secretMatches } from './secret';
+import { secretMatches } from '../webhooks/secret';
 import { TelegramUpdatesService } from './telegram-updates.service';
 
 /**

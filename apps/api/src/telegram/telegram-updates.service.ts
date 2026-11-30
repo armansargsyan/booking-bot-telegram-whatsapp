@@ -3,7 +3,7 @@ import type { Update } from 'grammy/types';
 import { Clock } from '../common/clock';
 import { AppConfigService } from '../config/app-config.service';
 import { ConversationService } from '../conversation/conversation.service';
-import { ProcessedUpdatesRepository } from './processed-updates.repository';
+import { ProcessedUpdatesRepository } from '../webhooks/processed-updates.repository';
 import { TelegramAdapter } from './telegram.adapter';
 import { TelegramClient } from './telegram.client';
 import { parseUpdate } from './telegram.mapper';

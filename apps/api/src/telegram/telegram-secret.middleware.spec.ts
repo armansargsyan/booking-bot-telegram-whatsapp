@@ -1,23 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
-import { secretMatches } from './secret';
 import { telegramSecretMiddleware } from './telegram-secret.middleware';
-
-describe('secretMatches', () => {
-  it('only the exact secret matches', () => {
-    expect(secretMatches('s3cret-value', 's3cret-value')).toBe(true);
-    for (const given of [
-      's3cret-valu',
-      's3cret-value!',
-      '',
-      undefined,
-      ['s3cret-value'],
-      1,
-    ]) {
-      expect(secretMatches(given, 's3cret-value')).toBe(false);
-    }
-  });
-});
 
 describe('telegramSecretMiddleware', () => {
   const run = (secret: string | null, header?: string) => {
