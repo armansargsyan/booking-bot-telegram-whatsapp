@@ -1,0 +1,9 @@
+{
+  "name": "@booking-bot/deploy-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Firebase CLI for .github/workflows/deploy.yml, pinned with its own lockfile (installed with npm ci --ignore-scripts in the job that holds the deploy credentials).",
+  "dependencies": {
+    "firebase-tools": "14.27.0"
+  }
+}

@@ -17,27 +17,8 @@
       media="(prefers-color-scheme: dark)"
     />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      // Apply the theme before the app starts (no flash): the owner's saved
-      // choice, else the OS preference. ThemeService takes over from here
-      // (same storage key).
-      (function () {
-        var saved = null;
-        try {
-          saved = localStorage.getItem('admin-theme');
-        } catch (e) {}
-        var dark =
-          saved === 'dark' ||
-          (saved !== 'light' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', dark);
-        document
-          .querySelectorAll('meta[name="theme-color"]')
-          .forEach(function (meta) {
-            meta.setAttribute('content', dark ? '#09090b' : '#ffffff');
-          });
-      })();
-    </script>
+    <!-- Applies the saved / OS theme before Angular starts (no flash). -->
+    <script src="theme-init.js"></script>
   </head>
   <body>
     <app-root></app-root>

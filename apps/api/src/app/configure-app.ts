@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import { AppConfigService } from '../config/app-config.service';
 import { SchedulerAuth } from '../reminders/scheduler-auth';
 import {
@@ -21,6 +22,11 @@ import {
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');
+  // Every response is per-caller or per-request (admin data, webhook
+  // answers): never stored by Firebase Hosting's CDN (which fronts /api/**)
+  // or a browser. Set first, so early 401s carry it too.
+  app.disable('x-powered-by');
+  app.use(noStore);
   const config = app.get(AppConfigService);
   app.use(
     WEBHOOK_PATH,
@@ -37,4 +43,9 @@ export function configureApp(app: NestExpressApplication): void {
     schedulerAuthMiddleware(() => app.get(SchedulerAuth)),
   );
   app.useBodyParser('json', { limit: '100kb' });
+}
+
+function noStore(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
 }

@@ -10,7 +10,7 @@ import {
 
 export type Theme = 'light' | 'dark';
 
-/** Where the owner's explicit choice is kept (read early by index.html too). */
+/** Where the owner's explicit choice is kept (read early by public/theme-init.js too). */
 export const THEME_STORAGE_KEY = 'admin-theme';
 
 /** `<meta name="theme-color">` per theme (the browser chrome on phones). */
@@ -26,8 +26,9 @@ function isTheme(value: unknown): value is Theme {
 /**
  * Light or dark: the owner's saved choice, else the OS preference (followed
  * live). Applied as the `.dark` class on `<html>`, which the spartan theme
- * tokens in `styles.css` switch on. index.html applies the same rule before
- * Angular starts, so there's no flash of the wrong theme.
+ * tokens in `styles.css` switch on. `public/theme-init.js` (loaded by
+ * index.html) applies the same rule before Angular starts, so there's no
+ * flash of the wrong theme.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {

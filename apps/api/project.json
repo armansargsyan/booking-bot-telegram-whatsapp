@@ -5,30 +5,11 @@
   "projectType": "application",
   "tags": ["scope:api", "type:app"],
   "targets": {
-    "prune-lockfile": {
-      "dependsOn": ["build"],
-      "cache": true,
-      "executor": "@nx/js:prune-lockfile",
-      "outputs": [
-        "{workspaceRoot}/dist/apps/api/package.json",
-        "{workspaceRoot}/dist/apps/api/package-lock.json"
-      ],
-      "options": {
-        "buildTarget": "build"
+    "build": {
+      "outputs": ["{workspaceRoot}/dist/apps/api"],
+      "metadata": {
+        "description": "Bundles main.js and the script entries (seed-demo, grant-owner, telegram-webhook, telegram-poll, eval-intents) with a pruned package.json + package-lock.json (generatePackageJson) into dist/apps/api: the Docker build context of apps/api/Dockerfile."
       }
-    },
-    "copy-workspace-modules": {
-      "dependsOn": ["build"],
-      "cache": true,
-      "outputs": ["{workspaceRoot}/dist/apps/api/workspace_modules"],
-      "executor": "@nx/js:copy-workspace-modules",
-      "options": {
-        "buildTarget": "build"
-      }
-    },
-    "prune": {
-      "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
-      "executor": "nx:noop"
     },
     "serve": {
       "continuous": true,
