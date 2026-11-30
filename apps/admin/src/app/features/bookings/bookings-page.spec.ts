@@ -61,6 +61,8 @@ function booking(
 }
 
 const ANNA = booking({ id: 'b1' });
+/** 10:10 in Yerevan on TODAY: Anna's 10:00 visit has started. */
+const AFTER_START = new Date('2026-12-01T06:10:00Z');
 const LATE = booking({
   id: 'b2',
   staffId: 'davit',
@@ -400,6 +402,20 @@ describe('BookingsPage', () => {
       expect(one('[data-testid="action-done"]', document)).toBeNull();
     });
 
+    it('offers only Cancel before the visit has started', async () => {
+      await openDetails([ANNA]); // 10:00 today; it is 02:00 now
+      expect(one('[data-testid="action-cancel"]', document)).not.toBeNull();
+      expect(one('[data-testid="action-done"]', document)).toBeNull();
+      expect(one('[data-testid="action-no-show"]', document)).toBeNull();
+    });
+
+    it('shows the price with thousands separators', async () => {
+      await openDetails([ANNA]);
+      expect(
+        text(one('[data-testid="dialog"], [role="dialog"]', document)),
+      ).toContain('8,000 AMD');
+    });
+
     it('cancels after confirmation and refreshes the calendar', async () => {
       await openDetails([ANNA]);
       await click(one('[data-testid="action-cancel"]', document));
@@ -427,6 +443,7 @@ describe('BookingsPage', () => {
       ['action-done', 'done', 'Mark this booking as done?'],
       ['action-no-show', 'no_show', 'Mark this booking as a no-show?'],
     ] as const)('%s posts complete with %s', async (button, status, title) => {
+      clock.set(AFTER_START);
       await openDetails([ANNA]);
       await click(one(`[data-testid="${button}"]`, document));
       expect(text(confirmDialog())).toContain(title);
@@ -443,6 +460,7 @@ describe('BookingsPage', () => {
     });
 
     it('going back from the confirmation returns to the details without a request', async () => {
+      clock.set(AFTER_START);
       await openDetails([ANNA]);
       await click(one('[data-testid="action-no-show"]', document));
       await click(one('[data-testid="confirm-back"]', document));
@@ -477,6 +495,7 @@ describe('BookingsPage', () => {
     });
 
     it("shows the api's reason for a booking that can't be changed (400)", async () => {
+      clock.set(AFTER_START);
       await openDetails([ANNA]);
       await click(one('[data-testid="action-done"]', document));
       await click(one('[data-testid="confirm-action"]', document));

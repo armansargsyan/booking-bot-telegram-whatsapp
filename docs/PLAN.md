@@ -145,7 +145,7 @@ When a text message isn't a command or button:
 | GET                 | `/api/admin/me`                         | the owner (uid, email, businessId)                                                                                                     |
 | GET                 | `/api/admin/bookings?from&to`           | bookings in a date range (≤ 62 days), with customer names                                                                              |
 | POST                | `/api/admin/bookings/:id/cancel`        | cancel (BookingService, frees the slot)                                                                                                |
-| POST                | `/api/admin/bookings/:id/complete`      | `{ status: 'done' \| 'no_show' }`                                                                                                      |
+| POST                | `/api/admin/bookings/:id/complete`      | `{ status: 'done' \| 'no_show' }`, only once the visit has started (400 before)                                                        |
 | GET / POST / PATCH  | `/api/admin/services[/:id]`             | all services (inactive too), create, update                                                                                            |
 | GET / POST / PATCH  | `/api/admin/staff[/:id]`                | barbers; their services must exist                                                                                                     |
 | GET / PUT           | `/api/admin/staff/:id/hours[/:weekday]` | the week; replace one weekday's intervals                                                                                              |

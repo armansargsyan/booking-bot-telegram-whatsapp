@@ -284,6 +284,8 @@ export class FakeBookingService {
   constructor(
     private readonly d: Store,
     private readonly availability: AvailabilityService,
+    /** "Now" when a call doesn't pass one (the real service reads its clock). */
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   loseNextRace(kind: 'taken' | 'conflict' = 'taken'): void {
@@ -371,9 +373,13 @@ export class FakeBookingService {
     _businessId: string,
     bookingId: string,
     status: 'done' | 'no_show',
+    options: { now?: Date } = {},
   ): Promise<Booking> {
     this.calls++;
     const booking = this.owned(bookingId, undefined);
+    if (booking.startAt > (options.now ?? this.now())) {
+      throw new InvalidDataError('booking has not started yet');
+    }
     this.maybeLose();
     booking.status = status;
     booking.cancelledBy = null;

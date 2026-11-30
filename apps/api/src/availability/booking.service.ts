@@ -110,7 +110,10 @@ export class BookingService {
     });
   }
 
-  /** Marks a confirmed booking as done or no-show (admin) and frees its time. */
+  /**
+   * Marks a confirmed booking as done or no-show (admin) and frees its time.
+   * Only once the visit has started: a future visit can't have happened.
+   */
   complete(
     businessId: string,
     bookingId: string,
@@ -323,6 +326,9 @@ export class BookingService {
           options.customerId,
           now,
         );
+        if (status !== 'cancelled' && booking.startAt > now) {
+          throw new InvalidDataError('booking has not started yet');
+        }
         const closed: Booking = {
           ...booking,
           status,

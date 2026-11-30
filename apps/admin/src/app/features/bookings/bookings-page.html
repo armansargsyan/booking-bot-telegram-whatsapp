@@ -339,7 +339,7 @@
       <dt class="text-muted-foreground">Barber</dt>
       <dd>{{ item.staffName }}</dd>
       <dt class="text-muted-foreground">Price</dt>
-      <dd>{{ item.booking.price }} AMD</dd>
+      <dd>{{ item.booking.price | number: '1.0-0' : 'en-US' }} AMD</dd>
       <dt class="text-muted-foreground">Channel</dt>
       <dd data-testid="details-channel">
         {{ channelLabel(item.booking.customer.channel) }}
@@ -369,6 +369,7 @@
       >
         Cancel booking
       </button>
+      @if (started()) {
       <button
         hlmBtn
         variant="outline"
@@ -386,7 +387,7 @@
       >
         Mark done
       </button>
-      } @else {
+      } } @else {
       <p class="text-sm text-muted-foreground" data-testid="not-actionable">
         Only confirmed bookings can be changed.
       </p>

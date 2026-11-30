@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -96,6 +97,7 @@ const ACTION_COPY: Record<BookingAction, ActionCopy> = {
     HlmButtonImports,
     HlmDialogImports,
     HlmSkeletonImports,
+    DecimalPipe,
     RouterLink,
   ],
   templateUrl: './bookings-page.html',
@@ -236,6 +238,17 @@ export class BookingsPage {
     const booking = id ? this.list().find((b) => b.id === id) : undefined;
     return booking ? toCalendarBooking(booking, this.directory()) : null;
   });
+  /**
+   * Done / no-show only once the visit has started (the api refuses them
+   * before); re-evaluated every minute.
+   */
+  protected readonly started = computed(() => {
+    this.minute();
+    const booking = this.selected()?.booking;
+    return (
+      !!booking && Date.parse(booking.startAt) <= this.clock.now().getTime()
+    );
+  });
   protected readonly pending = signal<BookingAction | null>(null);
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
@@ -303,6 +316,7 @@ export class BookingsPage {
     const action = this.pending();
     if (!booking || !action || this.busy()) return;
     if (booking.status !== 'confirmed') return;
+    if (action !== 'cancel' && !this.started()) return;
     this.busy.set(true);
     this.actionError.set(null);
     try {
