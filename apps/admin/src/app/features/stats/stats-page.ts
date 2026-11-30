@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { AdminStaff, AdminStats, LocalDate } from '@booking-bot/shared';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -23,6 +22,7 @@ import {
   Clock,
   formatShortDate,
 } from '../../core/time/business-time';
+import { LoadError } from '../../core/ui/load-error';
 import { ColumnChartView } from './column-chart';
 import {
   barberRows,
@@ -49,7 +49,7 @@ import {
 @Component({
   selector: 'app-stats-page',
   imports: [
-    HlmAlertImports,
+    LoadError,
     HlmButtonImports,
     HlmCardImports,
     HlmSkeletonImports,

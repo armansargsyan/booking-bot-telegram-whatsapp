@@ -19,6 +19,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { byOrder, SERVICES_URL } from '../../core/api/admin-resources';
 import { saveErrorMessage } from '../../core/api/api-errors';
 import { FieldErrors, showsError } from '../../core/forms/field-errors';
+import { LoadError } from '../../core/ui/load-error';
 import {
   newServiceModel,
   serviceBody,
@@ -37,6 +38,7 @@ const NOT_FOUND = 'This service no longer exists. The list is being refreshed.';
 @Component({
   selector: 'app-services-page',
   imports: [
+    LoadError,
     DecimalPipe,
     FieldErrors,
     FormField,

@@ -35,6 +35,7 @@ import {
   formatShortDate,
   parseLocalDate,
 } from '../../core/time/business-time';
+import { LoadError } from '../../core/ui/load-error';
 import { dayOffBody, dayOffSchema, newDayOffModel } from './day-off-form';
 import { DaysOffApi, daysOffRequest } from './days-off-api';
 
@@ -49,6 +50,7 @@ const WINDOW_DAYS = ADMIN_LIMITS.rangeDays;
 @Component({
   selector: 'app-days-off-page',
   imports: [
+    LoadError,
     FieldErrors,
     FormField,
     HlmAlertImports,

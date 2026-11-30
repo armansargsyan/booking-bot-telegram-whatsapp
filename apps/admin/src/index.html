@@ -18,14 +18,24 @@
     />
     <meta name="color-scheme" content="light dark" />
     <script>
-      // Follow the OS colour scheme via the `.dark` class the spartan theme uses.
+      // Apply the theme before the app starts (no flash): the owner's saved
+      // choice, else the OS preference. ThemeService takes over from here
+      // (same storage key).
       (function () {
-        var mq = window.matchMedia('(prefers-color-scheme: dark)');
-        var apply = function () {
-          document.documentElement.classList.toggle('dark', mq.matches);
-        };
-        apply();
-        mq.addEventListener('change', apply);
+        var saved = null;
+        try {
+          saved = localStorage.getItem('admin-theme');
+        } catch (e) {}
+        var dark =
+          saved === 'dark' ||
+          (saved !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document
+          .querySelectorAll('meta[name="theme-color"]')
+          .forEach(function (meta) {
+            meta.setAttribute('content', dark ? '#09090b' : '#ffffff');
+          });
       })();
     </script>
   </head>

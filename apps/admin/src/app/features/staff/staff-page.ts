@@ -23,6 +23,7 @@ import {
 } from '../../core/api/admin-resources';
 import { saveErrorMessage } from '../../core/api/api-errors';
 import { FieldErrors, showsError } from '../../core/forms/field-errors';
+import { LoadError } from '../../core/ui/load-error';
 import { StaffApi } from './staff-api';
 import {
   newStaffModel,
@@ -40,6 +41,7 @@ import {
 @Component({
   selector: 'app-staff-page',
   imports: [
+    LoadError,
     FieldErrors,
     FormField,
     HlmAlertImports,

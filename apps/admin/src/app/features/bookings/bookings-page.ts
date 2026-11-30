@@ -34,6 +34,7 @@ import {
   parseLocalDate,
   startOfWeek,
 } from '../../core/time/business-time';
+import { LoadError } from '../../core/ui/load-error';
 import {
   actionErrorMessage,
   type BookingAction,
@@ -92,6 +93,7 @@ const ACTION_COPY: Record<BookingAction, ActionCopy> = {
 @Component({
   selector: 'app-bookings-page',
   imports: [
+    LoadError,
     HlmAlertImports,
     HlmAlertDialogImports,
     HlmButtonImports,

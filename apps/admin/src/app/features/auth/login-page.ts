@@ -12,10 +12,11 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { signInErrorMessage } from '../../core/auth/auth-client';
 import { safeReturnUrl } from '../../core/auth/auth.guards';
 import { AuthService } from '../../core/auth/auth.service';
+import { ThemeToggle } from '../../core/theme/theme-toggle';
 
 @Component({
   selector: 'app-login-page',
-  imports: [HlmAlertImports, HlmButtonImports, HlmCardImports],
+  imports: [ThemeToggle, HlmAlertImports, HlmButtonImports, HlmCardImports],
   templateUrl: './login-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

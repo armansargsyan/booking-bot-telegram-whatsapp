@@ -11,11 +11,12 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { AdminSession } from '../../core/auth/admin-session';
 import { AuthService } from '../../core/auth/auth.service';
+import { ThemeToggle } from '../../core/theme/theme-toggle';
 
 /** For signed-in users who aren't owners, or whose access check failed. */
 @Component({
   selector: 'app-no-access-page',
-  imports: [HlmButtonImports, HlmCardImports],
+  imports: [ThemeToggle, HlmButtonImports, HlmCardImports],
   templateUrl: './no-access-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

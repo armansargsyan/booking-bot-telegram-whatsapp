@@ -172,13 +172,22 @@ Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the use
 
 ## Admin business setup
 
-`apps/admin/src/app/features/{services,staff,days-off}/`, lazy routes under the admin shell (nav: Bookings · Services · Staff · Days off · Stats; on phones the links sit in a second header row that scrolls sideways).
+`apps/admin/src/app/features/{services,staff,days-off}/`, lazy routes under the admin shell (nav: Bookings · Services · Staff · Days off · Stats; see Admin shell, theme and accessibility).
 
 - **`/services`**: all services (inactive too) in the bot's order (`order`, then name); create / edit in a dialog (name, duration, price, position, active); deactivate / reactivate from the list (`PATCH { active }`). Services are never deleted: bookings keep pointing at them.
 - **`/staff`**: barbers (inactive too) with their services; create / edit in a dialog (name, services as checkboxes, inactive ones marked, position, active); deactivate / reactivate. A barber without services is flagged (customers can't book them).
 - **`/staff/:id/hours`**: the barber's week, Monday first, in business-local time. Each weekday is its own form, saved with `PUT …/hours/:weekday` (intervals sorted before sending); the answer (the whole week) replaces the page's copy, compared by value so unsaved edits on other days survive. No intervals = not working that weekday. An unknown barber is a 404 page.
 - **`/days-off?from=YYYY-MM-DD`**: days off in a 62-day window (the api's range limit) starting today in Asia/Yerevan, paged with Earlier / Later (never before today; a past or invalid `from` means today) and bookmarkable; add (date ≥ today in Yerevan, whole shop or one barber, optional reason; adding the same day again updates its reason, as the api does), remove after a confirmation. A day off added outside the window moves the page to it.
 - **Forms** use Angular signal forms (`@angular/forms/signals`, stable in v22): errors show once a field is left or on submit, each linked to its control with `aria-describedby`. The rules mirror the zod schemas in `libs/shared/src/lib/admin.ts` (`core/api/admin-limits.ts`; its spec checks the numbers against the real schemas, since the admin can't import zod values): trimmed names 1–60, duration 5–480 min, price 0–10,000,000 AMD, position 0–1000, whole numbers, ≤ 50 services per barber, ≤ 6 intervals a day, `HH:mm`, start before end, no overlaps (touching is fine), reason ≤ 200. An ESLint rule allows only type imports from `@booking-bot/shared` outside specs. API errors are shown in the dialog / form (`core/api/api-errors.ts`): 400 with the api's validation issues named by field ("Price: …"), 404 in the words of the thing that's gone, 409 conflict, network and session errors; the lists reload after every save, failed or not.
+
+## Admin shell, theme and accessibility
+
+`apps/admin/src/app/features/shell/` and `core/{theme,ui}/`.
+
+- **Shell:** a sticky sidebar from `md` up; on phones a header with a menu button that opens the same nav (`AdminNav`: sections, theme toggle, account, sign out) in a spartan Sheet from the left. The sheet traps focus, closes on Escape, its close button, sign-out or any navigation (router events, so back / forward too), and gives focus back to the menu button; widening the window past `md` closes it too. The active section has `aria-current="page"`. The shell owns the page's `<main id="main" tabindex="-1">` (pages render a `<div>`), and its first tab stop is a "Skip to main content" link that focuses `<main>` in script (a plain `#main` href would resolve against `<base href>` and navigate).
+- **Theme:** light / dark via the `.dark` class on `<html>` that the spartan tokens in `styles.css` switch on. `ThemeService` (started by `App`) uses the owner's saved choice (`localStorage['admin-theme']`, from the "Dark theme" toggle in the sidebar / sheet and on the login and no-access pages), else follows `prefers-color-scheme` live, and picks up a change made in another tab (`storage` event); it also updates `<meta name="theme-color">`. An inline script in `index.html` applies the same rule before Angular starts (no flash).
+- **States:** every page has a skeleton while loading (`data-testid="loading"`, a `role="status"` live region with sr-only "Loading …" text), an empty state, and a load error with "Try again" (`LoadError`, `core/ui/load-error.ts`); the no-access page says it is checking while the access check runs.
+- **Contrast and focus:** text ≥ 4.5:1 and UI ≥ 3:1 in both themes; `--ring` is darker than the zinc default in light so the solid part of focus rings reaches 3:1, and custom focusable elements use a full-opacity `ring-ring`.
 
 ## Admin stats
 

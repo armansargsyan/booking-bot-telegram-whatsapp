@@ -99,6 +99,28 @@ describe('NoAccessPage', () => {
     expect(navigate).toHaveBeenCalledWith('/');
   });
 
+  it('says it is checking while the access check runs', async () => {
+    fake.restore(OWNER);
+    // Not `render()`: whenStable would wait for the pending request.
+    const fixture = TestBed.createComponent(NoAccessPage);
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const title = () =>
+      el.querySelector('[data-testid="title"]')?.textContent?.trim();
+    expect(title()).toBe('Checking your access…');
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-testid="check-again"]')
+        ?.disabled,
+    ).toBe(true);
+
+    backend
+      .expectOne('/api/admin/me')
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+    await settle();
+    await fixture.whenStable();
+    expect(title()).toBe("Couldn't check your access");
+  });
+
   it('shows the api error state and retries the access check', async () => {
     fake.restore(OWNER);
     const fixture = TestBed.createComponent(NoAccessPage);

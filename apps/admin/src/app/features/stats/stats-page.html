@@ -1,4 +1,4 @@
-<main class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
   <header
     class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
   >
@@ -34,22 +34,11 @@
   </header>
 
   @if (stats.error()) {
-  <div hlmAlert variant="destructive" data-testid="load-error">
-    <h2 hlmAlertTitle>Couldn't load the stats</h2>
-    <p hlmAlertDescription>
-      The server didn't answer as expected.
-      <button
-        hlmBtn
-        variant="outline"
-        size="sm"
-        type="button"
-        class="mt-2"
-        (click)="reload()"
-      >
-        Try again
-      </button>
-    </p>
-  </div>
+  <app-load-error
+    data-testid="load-error"
+    heading="Couldn't load the stats"
+    (retry)="reload()"
+  />
   } @else if (data(); as result) {
   <div
     class="flex flex-col gap-4 transition-opacity"
@@ -272,7 +261,7 @@
     }
   </div>
   } @else {
-  <div class="flex flex-col gap-4" aria-busy="true" data-testid="loading">
+  <div class="flex flex-col gap-4" data-testid="loading" role="status">
     <span class="sr-only">Loading the stats…</span>
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
       @for (i of [1, 2, 3, 4]; track i) {
@@ -286,4 +275,4 @@
     </div>
   </div>
   }
-</main>
+</div>
