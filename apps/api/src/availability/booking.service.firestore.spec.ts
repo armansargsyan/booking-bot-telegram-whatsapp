@@ -452,4 +452,118 @@ describe.skipIf(!host)('BookingService (emulator)', () => {
       SlotUnavailableError,
     );
   });
+
+  describe('reminders', () => {
+    // A run at 08:00 Tue (Yerevan) reminds visits in (09:45, 10:00].
+    const runAt = tue('08:00');
+    const window = { after: tue('09:45'), until: tue('10:00'), leadMin: 120 };
+
+    it('lists only confirmed, unreminded bookings in the window', async () => {
+      const [aram, davit] = await staffIds();
+      const inWindow = await bookings.book(B, request({ staffId: aram }));
+      await bookings.book(B, request({ staffId: davit }));
+      const later = await bookings.book(
+        B,
+        request({ staffId: aram, startAt: tue('10:45') }),
+      );
+      const cancelled = await bookings.book(
+        B,
+        request({ staffId: aram, startAt: tue('11:30') }),
+      );
+      await bookings.cancel(B, cancelled.id, { by: 'owner' }, { now: NOW });
+      const davitsBooking = (
+        await reads.listBetween(B, '2026-12-01', '2026-12-01')
+      ).find((b) => b.staffId === davit)!;
+      await bookings.claimReminder(B, davitsBooking.id, window, { now: runAt });
+
+      const due = await reads.listDueReminders(B, window.after, window.until);
+      expect(due.map((b) => b.id)).toEqual([inWindow.id]);
+      // The window is (after, until]: a booking at `after` is not in it.
+      expect(
+        (await reads.listDueReminders(B, tue('10:00'), tue('10:45'))).map(
+          (b) => b.id,
+        ),
+      ).toEqual([later.id]);
+    });
+
+    it(
+      'concurrent claims: exactly one wins; release lets it be claimed again',
+      async () => {
+        const [aram] = await staffIds();
+        const booked = await bookings.book(B, request({ staffId: aram }));
+        const claims = await Promise.allSettled(
+          Array.from({ length: 5 }, () =>
+            bookings.claimReminder(B, booked.id, window, { now: runAt }),
+          ),
+        );
+        const won = claims.filter(
+          (c) => c.status === 'fulfilled' && c.value !== null,
+        );
+        expect(won).toHaveLength(1);
+        for (const claim of claims) {
+          if (claim.status === 'rejected') {
+            expect(claim.reason).toBeInstanceOf(ConflictError);
+          }
+        }
+        const stored = await reads.get(B, booked.id);
+        expect(stored?.reminderSentAt).toEqual(runAt);
+        expect(
+          await reads.listDueReminders(B, window.after, window.until),
+        ).toEqual([]);
+
+        // A release for another claim time leaves it; the right one clears it.
+        await bookings.releaseReminder(B, booked.id, tue('07:59'));
+        expect((await reads.get(B, booked.id))?.reminderSentAt).toEqual(runAt);
+        await bookings.releaseReminder(B, booked.id, runAt);
+        expect((await reads.get(B, booked.id))?.reminderSentAt).toBeNull();
+        expect(
+          await bookings.claimReminder(B, booked.id, window, { now: runAt }),
+        ).not.toBeNull();
+      },
+      RACE_TIMEOUT_MS,
+    );
+
+    it('does not claim a cancelled booking, one outside the window, or an unknown id', async () => {
+      const [aram, davit] = await staffIds();
+      const outside = await bookings.book(
+        B,
+        request({ staffId: aram, startAt: tue('10:15') }),
+      );
+      const cancelled = await bookings.book(B, request({ staffId: davit }));
+      await bookings.cancel(B, cancelled.id, { by: 'owner' }, { now: NOW });
+      // Moved at 08:30 Tue to 10:00 (Davit's cancelled time): just confirmed.
+      const moved = await bookings.book(
+        B,
+        request({ staffId: davit, startAt: tue('12:00') }),
+      );
+      await bookings.reschedule(B, moved.id, {
+        startAt: tue('10:00'),
+        staffId: davit,
+        now: tue('08:30'),
+      });
+      expect(
+        await bookings.claimReminder(B, moved.id, window, { now: runAt }),
+      ).toBeNull();
+      for (const id of [outside.id, cancelled.id, 'missing']) {
+        expect(
+          await bookings.claimReminder(B, id, window, { now: runAt }),
+        ).toBeNull();
+      }
+      expect((await reads.get(B, outside.id))?.reminderSentAt).toBeNull();
+    });
+
+    it('rescheduling after a reminder resets it for the new time', async () => {
+      const [aram] = await staffIds();
+      const booked = await bookings.book(B, request({ staffId: aram }));
+      await bookings.claimReminder(B, booked.id, window, { now: runAt });
+      const moved = await bookings.reschedule(B, booked.id, {
+        startAt: tue('11:00'),
+        now: NOW,
+      });
+      expect(moved.reminderSentAt).toBeNull();
+      // A late release of the old claim must not touch the new state.
+      await bookings.releaseReminder(B, booked.id, runAt);
+      expect((await reads.get(B, booked.id))?.reminderSentAt).toBeNull();
+    });
+  });
 });

@@ -359,6 +359,75 @@ describe('conversation engine', () => {
     expect(d.bookings[0].status).toBe('confirmed');
   });
 
+  describe('reminder buttons', () => {
+    const rem = (action: 'k' | 'c' | 'r', id: string, who = anna) =>
+      send(who.button(`rem:${action}:${id}`));
+
+    it('Keep just says see you, from any state', async () => {
+      await bookHaircut();
+      const id = d.bookings[0].id;
+      await send(anna.command('book')); // mid-flow when the reminder arrives
+      await rem('k', id);
+      expect(adapter.last.text).toBe(
+        'Great, see you at 10:00!\n\nWelcome to Fade & Co Barbershop! What would you like to do?',
+      );
+      expect(d.bookings[0].status).toBe('confirmed');
+    });
+
+    it('Cancel asks for confirmation, then cancels', async () => {
+      await bookHaircut();
+      const id = d.bookings[0].id;
+      await press('My bookings');
+      await rem('c', id);
+      expect(adapter.last.text).toBe(
+        'Cancel Haircut with Aram, Tue 1 Dec, 10:00?',
+      );
+      expect(d.bookings[0].status).toBe('confirmed');
+      await press('Yes, cancel it');
+      expect(d.bookings[0]).toMatchObject({
+        status: 'cancelled',
+        cancelledBy: 'customer',
+      });
+    });
+
+    it('Reschedule goes to the date list for the same service and barber', async () => {
+      await bookHaircut('Aram', '10:00');
+      const id = d.bookings[0].id;
+      await rem('r', id);
+      expect(adapter.last.text).toBe('Which day would you like to move it to?');
+      await press('Tue 8 Dec');
+      await press('11:00');
+      await press('✅ Confirm');
+      expect(d.bookings).toHaveLength(1);
+      expect(d.bookings[0].startAt).toEqual(new Date('2026-12-08T07:00:00Z'));
+    });
+
+    it("someone else's, cancelled or past bookings can't be changed", async () => {
+      const bob = chat('2002', 'Bob');
+      await bookHaircut('Aram', '10:00', bob);
+      const id = d.bookings[0].id;
+
+      await rem('c', id); // Anna presses a forged Cancel for Bob's booking
+      expect(adapter.last.text).toContain(
+        'That booking can no longer be changed.',
+      );
+      expect(d.bookings[0].status).toBe('confirmed');
+
+      d.bookings[0].status = 'cancelled';
+      await rem('r', id, bob);
+      expect(adapter.last.text).toContain(
+        'That booking can no longer be changed.',
+      );
+
+      d.bookings[0].status = 'confirmed';
+      clock.set(new Date('2026-12-01T06:30:00Z')); // the visit has started
+      await rem('k', id, bob);
+      expect(adapter.last.text).toContain(
+        'That booking can no longer be changed.',
+      );
+    });
+  });
+
   it('forgets a half-finished flow after 30 minutes of silence', async () => {
     await send(anna.command('book'));
     await press('Haircut');

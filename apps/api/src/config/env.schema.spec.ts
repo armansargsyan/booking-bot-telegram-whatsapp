@@ -12,6 +12,10 @@ const whatsapp = {
   WHATSAPP_VERIFY_TOKEN: 'v'.repeat(32),
   WHATSAPP_APP_SECRET: '0'.repeat(32),
 };
+const scheduler = {
+  SCHEDULER_AUDIENCE: 'https://api.example.com/api/internal/reminders/run',
+  SCHEDULER_SERVICE_ACCOUNT: 'scheduler@demo-project.iam.gserviceaccount.com',
+};
 const minimal = { FIREBASE_PROJECT_ID: 'demo-project' };
 
 function errorOf(raw: Record<string, unknown>): string {
@@ -38,6 +42,7 @@ describe('validateEnv', () => {
       ...minimal,
       ...telegram,
       ...whatsapp,
+      ...scheduler,
       NODE_ENV: 'production',
       PORT: '8080',
       OPENAI_API_KEY: 'sk-' + 'f'.repeat(24),
@@ -81,6 +86,7 @@ describe('validateEnv', () => {
     const message = errorOf({
       ...minimal,
       ...telegram,
+      ...scheduler,
       NODE_ENV: 'production',
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
@@ -114,6 +120,63 @@ describe('validateEnv', () => {
     expect(message).toContain(
       'WHATSAPP_APP_SECRET: is required when WHATSAPP_TOKEN is set',
     );
+  });
+
+  it('requires the scheduler variables in production, and both or neither', () => {
+    const production = errorOf({
+      ...minimal,
+      ...telegram,
+      NODE_ENV: 'production',
+    });
+    expect(production).toContain(
+      'SCHEDULER_AUDIENCE: is required in production',
+    );
+    expect(production).toContain(
+      'SCHEDULER_SERVICE_ACCOUNT: is required in production',
+    );
+    expect(
+      errorOf({ ...minimal, SCHEDULER_AUDIENCE: scheduler.SCHEDULER_AUDIENCE }),
+    ).toContain(
+      'SCHEDULER_SERVICE_ACCOUNT: is required when SCHEDULER_AUDIENCE is set',
+    );
+    expect(validateEnv({ ...minimal, ...scheduler })).toMatchObject(scheduler);
+  });
+
+  it('rejects a scheduler audience that is not a URL and a non-service-account email', () => {
+    const message = errorOf({
+      ...minimal,
+      SCHEDULER_AUDIENCE: 'not a url',
+      SCHEDULER_SERVICE_ACCOUNT: 'someone@gmail.com',
+    });
+    expect(message).toContain(
+      'SCHEDULER_AUDIENCE: must be the reminders endpoint URL',
+    );
+    expect(message).toContain(
+      'SCHEDULER_SERVICE_ACCOUNT: must be a service-account email',
+    );
+    expect(message).not.toContain('someone@gmail.com');
+  });
+
+  it('requires https for the scheduler audience and accepts Google default service accounts', () => {
+    expect(
+      errorOf({
+        ...minimal,
+        ...scheduler,
+        SCHEDULER_AUDIENCE: 'http://api.example.com/run',
+      }),
+    ).toContain('SCHEDULER_AUDIENCE: must be the reminders endpoint URL');
+    for (const account of [
+      '123456789-compute@developer.gserviceaccount.com',
+      'demo-project@appspot.gserviceaccount.com',
+    ]) {
+      expect(
+        validateEnv({
+          ...minimal,
+          ...scheduler,
+          SCHEDULER_SERVICE_ACCOUNT: account,
+        }).SCHEDULER_SERVICE_ACCOUNT,
+      ).toBe(account);
+    }
   });
 
   it('requires both Telegram variables once one is set', () => {

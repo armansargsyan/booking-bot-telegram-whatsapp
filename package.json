@@ -84,6 +84,7 @@
     "class-variance-authority": "^0.7.0",
     "cn": "^0.5.2",
     "firebase-admin": "^14.5.1",
+    "google-auth-library": "^11.3.4",
     "grammy": "^1.48.0",
     "luxon": "^3.7.2",
     "reflect-metadata": "^0.2.0",

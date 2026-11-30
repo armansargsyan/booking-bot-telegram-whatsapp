@@ -31,7 +31,7 @@ import {
 } from './conversation.repository';
 import { formatDate, formatDateTime, formatPrice, formatTime } from './format';
 import type { InboundMessage, OutboundMessage, ReplyOption } from './messaging';
-import { encode, parse, type Payload } from './payloads';
+import { encode, parse, type Payload, type ReminderAction } from './payloads';
 
 /** At most this many bookable dates are offered at once. */
 const MAX_DATES = 7;
@@ -294,6 +294,9 @@ export class ConversationEngine {
           : null;
       }
 
+      case 'reminder':
+        return this.reminder(ctx, payload.action, payload.bookingId);
+
       case 'action': {
         if (state !== 'bookingActions' || !draft.bookingId) return null;
         const booking = await this.ownUpcoming(ctx, draft.bookingId);
@@ -315,6 +318,44 @@ export class ConversationEngine {
               },
             };
       }
+    }
+  }
+
+  /**
+   * A reminder's Keep / Cancel / Reschedule, from whatever state the chat is
+   * in. Cancel still asks for confirmation; nothing is written here.
+   */
+  private async reminder(
+    ctx: Context,
+    action: ReminderAction,
+    bookingId: string,
+  ): Promise<Step> {
+    const booking = await this.ownUpcoming(ctx, bookingId);
+    if (!booking) {
+      return {
+        state: 'idle',
+        draft: {},
+        notice: 'That booking can no longer be changed.',
+      };
+    }
+    switch (action) {
+      case 'keep':
+        return {
+          state: 'idle',
+          draft: {},
+          notice: `Great, see you at ${formatTime(booking.startAt, ctx.business.timezone)}!`,
+        };
+      case 'cancel':
+        return { state: 'confirmCancel', draft: { bookingId: booking.id } };
+      case 'reschedule':
+        return {
+          state: 'chooseDate',
+          draft: {
+            serviceId: booking.serviceId,
+            staffId: booking.staffId,
+            rescheduleOf: booking.id,
+          },
+        };
     }
   }
 

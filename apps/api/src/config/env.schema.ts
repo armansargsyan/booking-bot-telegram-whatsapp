@@ -40,6 +40,10 @@ const TELEGRAM_KEYS = [
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_WEBHOOK_SECRET',
 ] as const;
+const SCHEDULER_KEYS = [
+  'SCHEDULER_AUDIENCE',
+  'SCHEDULER_SERVICE_ACCOUNT',
+] as const;
 
 /**
  * Every environment variable the api reads. Validated once at startup, so a
@@ -72,6 +76,21 @@ export const envSchema = z.object({
   // exists, #1). Set both or neither; see groupProblems().
   TELEGRAM_BOT_TOKEN: telegramBotToken.optional(),
   TELEGRAM_WEBHOOK_SECRET: telegramWebhookSecret.optional(),
+
+  // Cloud Scheduler → POST /api/internal/reminders/run with an OIDC token:
+  // its audience (the endpoint URL) and the scheduler's service account.
+  // Required in production; outside it, unset means "no token needed"
+  // (local runs). Set both or neither; see groupProblems().
+  SCHEDULER_AUDIENCE: z
+    .url({
+      protocol: /^https$/,
+      error: 'must be the reminders endpoint URL (https://…)',
+    })
+    .optional(),
+  SCHEDULER_SERVICE_ACCOUNT: shaped(
+    /^[a-z0-9-]+@[a-z0-9.-]+\.gserviceaccount\.com$/,
+    'a service-account email (…gserviceaccount.com)',
+  ).optional(),
 
   // WhatsApp Cloud API (M3): optional; all four or none (groupProblems()).
   WHATSAPP_TOKEN: nonEmpty.optional(),
@@ -116,6 +135,7 @@ function groupProblems(input: Record<string, unknown>): string[] {
     : [];
   return [
     ...group(TELEGRAM_KEYS, production),
+    ...group(SCHEDULER_KEYS, production),
     ...group(WHATSAPP_KEYS, false),
     ...emulators,
   ];
