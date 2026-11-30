@@ -1,11 +1,23 @@
 <div class="flex min-h-dvh flex-col">
   <header class="border-b bg-background">
     <div
-      class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4"
+      class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4"
     >
-      <a routerLink="/" class="font-semibold tracking-tight"
-        >Fade &amp; Co Admin</a
-      >
+      <div class="flex min-w-0 items-center gap-4">
+        <a routerLink="/" class="shrink-0 font-semibold tracking-tight"
+          >Fade &amp; Co Admin</a
+        >
+        <nav aria-label="Admin sections">
+          <a
+            routerLink="/bookings"
+            routerLinkActive="text-foreground"
+            ariaCurrentWhenActive="page"
+            class="text-sm text-muted-foreground hover:text-foreground"
+            data-testid="nav-bookings"
+            >Bookings</a
+          >
+        </nav>
+      </div>
       <div class="flex min-w-0 items-center gap-3">
         <span
           class="truncate text-sm text-muted-foreground"

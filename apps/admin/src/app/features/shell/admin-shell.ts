@@ -6,7 +6,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import {
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { AdminSession } from '../../core/auth/admin-session';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,7 +19,7 @@ import { AuthService } from '../../core/auth/auth.service';
 /** The signed-in owner's frame around every admin page. */
 @Component({
   selector: 'app-admin-shell',
-  imports: [HlmButtonImports, RouterLink, RouterOutlet],
+  imports: [HlmButtonImports, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './admin-shell.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
