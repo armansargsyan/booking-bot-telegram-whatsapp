@@ -55,6 +55,7 @@ npx nx affected -t lint test build
 npx nx format:write              # Prettier
 npm run emulators                # Firebase Auth :9099 + Firestore :8080 (UI :4000), data kept in .emulator-data/; needs Java 21+
 npm run emulators:reset          # wipe the saved emulator data
+npx nx seed-demo api             # reset the demo barbershop (emulator if FIRESTORE_EMULATOR_HOST is set; -- --confirm for the real project)
 npx nx grant-owner api -- <email> # make a user the owner of BUSINESS_ID (Auth emulator if FIREBASE_AUTH_EMULATOR_HOST is set; --confirm for real)
 npx nx g @spartan-ng/cli:ui <primitive>   # add a spartan component to libs/ui
 npx nx g @nx/angular:component …          # prefer Nx generators for scaffolding

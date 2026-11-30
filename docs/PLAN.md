@@ -129,6 +129,10 @@ When a text message isn't a command or button:
 - Both: respond 200 quickly, validate payload shapes, rate-limit per chat, never echo internal errors to the chat.
 - Secrets only from env (validated at startup); none of them are logged.
 
+## Demo data
+
+`npx nx seed-demo api` (code: `apps/api/src/demo/`, built as `dist/apps/api/seed-demo.js`) resets `businesses/fade-and-co`: it deletes that document tree (bookings, locks, customers, conversations) and writes the demo from `buildDemoData(now)` — 4 services, 3 barbers (Aram, Davit, Sona) with weekly hours and one day off, 2 fake customers, and 6 bookings placed on the barbers' working days around today (done, no-show, three confirmed with their slot locks, cancelled). Deterministic for a given `now`, and it touches no other business. The emulator is the default; a real project needs `--confirm`; the env is validated with the api's schema. The reset is **not atomic** (delete, then one batch): a booking made through the bot in between would survive it, so run it while the bot is idle (the deploy, #19, can schedule it at night). After writing it checks that no other bookings or locks exist and fails loudly if one slipped in.
+
 ## Admin REST API
 
 `apps/api/src/admin/` (`AdminController` → `AdminService`), contracts and zod schemas in `libs/shared/src/lib/admin.ts`. Every route needs a Firebase ID token (global `FirebaseAuthGuard`) and the owner claims (`OwnerGuard`); data is scoped to the claim's `businessId`.

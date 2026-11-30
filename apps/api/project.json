@@ -82,6 +82,17 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "seed-demo": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "metadata": {
+        "description": "Resets the demo barbershop (Fade & Co): the emulator when FIRESTORE_EMULATOR_HOST is set, a real project only with -- --confirm."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/seed-demo.js",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "grant-owner": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
