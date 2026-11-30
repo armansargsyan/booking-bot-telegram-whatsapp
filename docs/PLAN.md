@@ -151,6 +151,14 @@ When a text message isn't a command or button:
 
 Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the user signs out and in again; the business must exist, and moving an owner to another business needs `--confirm`). Errors: 401 without a valid token, 403 without the owner claims, 400 validation, 404 unknown (including a business that doesn't exist), 409 slot or contention conflicts, 503 when the token can't be checked (Firebase unreachable). Emulator hosts are refused in production: with them the Admin SDK would accept unsigned tokens.
 
+## Admin app auth
+
+`apps/admin/src/app/core/auth/`. Google sign-in (popup) with the Firebase JS SDK, which only `FirebaseAuthClient` touches: it sits behind the injectable `AuthClient`, loads the SDK with a dynamic import (out of the initial bundle), and specs provide `FakeAuthClient` instead (no SDK, no network). `AuthService` exposes the user and status as signals; `AdminSession` asks `GET /api/admin/me` for users whose token carries the owner claims and derives the access (`owner`, `no-access` for a missing claim or 401/403, `error` otherwise). `authInterceptor` adds `Authorization: Bearer <ID token>` to same-origin `/api` requests only. Routes: `/login` (signed-out only), `/no-access` (with "check again", which force-refreshes the claims, and sign-out), and the admin area behind `adminGuard`.
+
+- **Web config:** never committed. The `admin:firebase-config` target (`apps/admin/scripts/write-firebase-config.mjs`) writes the gitignored `apps/admin/src/environments/firebase-config.generated.ts` from `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (Nx loads the root `.env`; CI and deploys set real env vars); build, serve and test depend on it, and the build hashes those vars. Missing values are fine: the app says sign-in isn't configured, and CI builds and tests without any.
+- **Emulator:** when `FIREBASE_AUTH_EMULATOR_HOST` is set at build time (the same variable that points the api's Admin SDK at the emulator, so both sides agree), the admin calls `connectAuthEmulator`; only `FIREBASE_PROJECT_ID` is then needed. Never set it for a deployed build.
+- Claims are a UI hint only; the api checks them on every request.
+
 ## Deployment (M4)
 
 api → Cloud Run (container from `apps/api/Dockerfile`), admin → Firebase Hosting (rewrites `/api/**` to Cloud Run), Telegram webhook → `https://<host>/api/telegram/webhook`, Cloud Scheduler job → reminders endpoint, GitHub Actions deploys main after CI.

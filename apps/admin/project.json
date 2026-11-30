@@ -6,6 +6,13 @@
   "sourceRoot": "apps/admin/src",
   "tags": ["scope:admin", "type:app"],
   "targets": {
+    "firebase-config": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node apps/admin/scripts/write-firebase-config.mjs"
+      }
+    },
     "build": {
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],
@@ -43,7 +50,27 @@
           "extractLicenses": false,
           "sourceMap": true
         }
-      }
+      },
+      "dependsOn": ["^build", "firebase-config"],
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "env": "FIREBASE_WEB_API_KEY"
+        },
+        {
+          "env": "FIREBASE_AUTH_DOMAIN"
+        },
+        {
+          "env": "FIREBASE_PROJECT_ID"
+        },
+        {
+          "env": "FIREBASE_APP_ID"
+        },
+        {
+          "env": "FIREBASE_AUTH_EMULATOR_HOST"
+        }
+      ]
     },
     "serve": {
       "continuous": true,
@@ -60,7 +87,7 @@
           "buildTarget": "admin:build:development"
         }
       },
-      "dependsOn": ["api:serve"],
+      "dependsOn": ["api:serve", "firebase-config"],
       "options": {
         "proxyConfig": "apps/admin/proxy.conf.json"
       }
@@ -69,7 +96,8 @@
       "executor": "@angular/build:unit-test",
       "options": {
         "watch": false
-      }
+      },
+      "dependsOn": ["firebase-config"]
     },
     "serve-static": {
       "continuous": true,

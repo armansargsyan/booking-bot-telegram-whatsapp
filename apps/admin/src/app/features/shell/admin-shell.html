@@ -1,0 +1,32 @@
+<div class="flex min-h-dvh flex-col">
+  <header class="border-b bg-background">
+    <div
+      class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4"
+    >
+      <a routerLink="/" class="font-semibold tracking-tight"
+        >Fade &amp; Co Admin</a
+      >
+      <div class="flex min-w-0 items-center gap-3">
+        <span
+          class="truncate text-sm text-muted-foreground"
+          data-testid="account"
+          >{{ account() }}</span
+        >
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          data-testid="sign-out"
+          [disabled]="signingOut()"
+          (click)="signOut()"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="flex-1">
+    <router-outlet />
+  </div>
+</div>

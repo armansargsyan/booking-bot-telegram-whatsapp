@@ -1,0 +1,36 @@
+<main class="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
+  <section hlmCard class="w-full max-w-sm">
+    <div hlmCardHeader>
+      <h1 hlmCardTitle class="text-xl">Fade &amp; Co Admin</h1>
+      <p hlmCardDescription>
+        Sign in with the Google account of the business owner.
+      </p>
+    </div>
+
+    <div hlmCardContent class="flex flex-col gap-4">
+      @if (!configured) {
+      <div hlmAlert data-testid="not-configured">
+        <h2 hlmAlertTitle>Sign-in isn't configured</h2>
+        <p hlmAlertDescription>
+          Set the Firebase web config (FIREBASE_* in .env) and rebuild.
+        </p>
+      </div>
+      } @if (error(); as message) {
+      <div hlmAlert variant="destructive" data-testid="sign-in-error">
+        <p hlmAlertDescription>{{ message }}</p>
+      </div>
+      }
+
+      <button
+        hlmBtn
+        type="button"
+        class="w-full"
+        data-testid="google-sign-in"
+        [disabled]="!configured || pending()"
+        (click)="signIn()"
+      >
+        {{ pending() ? 'Signing in…' : 'Sign in with Google' }}
+      </button>
+    </div>
+  </section>
+</main>
