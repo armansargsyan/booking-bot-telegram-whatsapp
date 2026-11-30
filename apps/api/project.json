@@ -81,6 +81,17 @@
         "command": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-booking-bot-test \"npx vitest run --config apps/api/vitest.config.mts firestore.spec --no-file-parallelism\"",
         "cwd": "{workspaceRoot}"
       }
+    },
+    "grant-owner": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "metadata": {
+        "description": "Makes a user (by email) the owner of BUSINESS_ID via custom claims: the Auth emulator when FIREBASE_AUTH_EMULATOR_HOST is set, a real project only with --confirm."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/grant-owner.js",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }

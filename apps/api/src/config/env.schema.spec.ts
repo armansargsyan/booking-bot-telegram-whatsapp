@@ -42,8 +42,6 @@ describe('validateEnv', () => {
       PORT: '8080',
       OPENAI_API_KEY: 'sk-' + 'f'.repeat(24),
       GOOGLE_APPLICATION_CREDENTIALS: '/tmp/fake.json',
-      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
-      FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
       BUSINESS_ID: 'fade-and-co',
     };
     expect(validateEnv(full)).toEqual({ ...full, PORT: 8080 });
@@ -66,6 +64,32 @@ describe('validateEnv', () => {
     expect(env.TELEGRAM_BOT_TOKEN).toBeUndefined();
     expect(errorOf({ FIREBASE_PROJECT_ID: '' })).toContain(
       'FIREBASE_PROJECT_ID: is required',
+    );
+  });
+
+  it('accepts the emulator hosts outside production', () => {
+    expect(
+      validateEnv({
+        ...minimal,
+        FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+        FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+      }),
+    ).toMatchObject({ FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' });
+  });
+
+  it('refuses the emulator hosts in production (forged tokens would pass)', () => {
+    const message = errorOf({
+      ...minimal,
+      ...telegram,
+      NODE_ENV: 'production',
+      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+      FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+    });
+    expect(message).toContain(
+      'FIREBASE_AUTH_EMULATOR_HOST: must not be set in production',
+    );
+    expect(message).toContain(
+      'FIRESTORE_EMULATOR_HOST: must not be set in production',
     );
   });
 

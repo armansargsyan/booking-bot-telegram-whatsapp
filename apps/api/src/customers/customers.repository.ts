@@ -4,7 +4,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { InvalidDataError } from '../common/errors';
 import { FIRESTORE } from '../firebase/firebase.tokens';
 import { modelConverter, toDate } from '../firebase/firestore-converters';
-import { paths } from '../firebase/firestore-paths';
+import { assertId, paths } from '../firebase/firestore-paths';
 import type { ChatProfile, Customer } from './customer.model';
 
 export const customerConverter = modelConverter<Customer>((data) => ({
@@ -54,6 +54,11 @@ export abstract class CustomersRepository {
     channel: Channel,
     chatId: string,
   ): Promise<Customer | null>;
+  /** Several customers by id in one read; unknown ids are left out. */
+  abstract getMany(
+    businessId: string,
+    customerIds: string[],
+  ): Promise<Map<string, Customer>>;
   /**
    * Records that this chat wrote to the bot: creates the customer on first
    * contact, otherwise refreshes name, language, phone and `lastSeenAt`. A
@@ -79,6 +84,27 @@ export class FirestoreCustomersRepository extends CustomersRepository {
   ): Promise<Customer | null> {
     const snapshot = await this.ref(businessId, channel, chatId).get();
     return snapshot.data() ?? null;
+  }
+
+  async getMany(
+    businessId: string,
+    customerIds: string[],
+  ): Promise<Map<string, Customer>> {
+    const ids = [...new Set(customerIds)];
+    if (ids.length === 0) return new Map();
+    const collection = this.db
+      .collection(paths.customers(businessId))
+      .withConverter(customerConverter);
+    const snapshots = await this.db.getAll(
+      ...ids.map((id) => collection.doc(assertId(id))),
+    );
+    return new Map(
+      snapshots.flatMap((s) => {
+        // getAll keeps the refs' converter at runtime but not in its types.
+        const customer = s.data() as Customer | undefined;
+        return customer ? [[s.id, customer] as const] : [];
+      }),
+    );
   }
 
   async touch(

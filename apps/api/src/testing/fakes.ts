@@ -77,8 +77,9 @@ export class FakeBusinesses extends BusinessRepository {
   constructor(private readonly d: Store) {
     super();
   }
-  async get() {
-    return this.d.business;
+  /** Only the store's own business exists (others → null, like Firestore). */
+  async get(businessId: string) {
+    return this.d.business?.id === businessId ? this.d.business : null;
   }
   async save(business: Business) {
     this.d.business = business;
@@ -202,6 +203,14 @@ export class FakeCustomers extends CustomersRepository {
   }
   async get(_b: string, channel: Channel, chatId: string) {
     return this.d.customers.get(customerKey(channel, chatId)) ?? null;
+  }
+  async getMany(_b: string, customerIds: string[]) {
+    return new Map(
+      customerIds.flatMap((id) => {
+        const customer = this.d.customers.get(id);
+        return customer ? [[id, customer] as const] : [];
+      }),
+    );
   }
   async touch(_b: string, profile: ChatProfile, now: Date) {
     const id = customerKey(profile.channel, profile.chatId);
@@ -346,6 +355,19 @@ export class FakeBookingService {
     return booking;
   }
 
+  async complete(
+    _businessId: string,
+    bookingId: string,
+    status: 'done' | 'no_show',
+  ): Promise<Booking> {
+    this.calls++;
+    const booking = this.owned(bookingId, undefined);
+    this.maybeLose();
+    booking.status = status;
+    booking.cancelledBy = null;
+    return booking;
+  }
+
   private owned(
     bookingId: string,
     customerId: string | undefined,
@@ -434,4 +456,33 @@ export function chat(
       payload,
     }),
   };
+}
+
+/**
+ * Routes every method call to the instance for the business named in its
+ * first argument (all repositories and BookingService take `businessId`
+ * first), or to `fallback` for any other business. With one store per
+ * business, a test can prove that code under test only ever touches the
+ * business it was asked for.
+ */
+export function byBusiness<T extends object>(
+  instances: Record<string, T>,
+  fallback: T,
+): T {
+  return new Proxy(fallback, {
+    get(target, property) {
+      const value = Reflect.get(target, property);
+      if (typeof value !== 'function') return value;
+      return (businessId: unknown, ...rest: unknown[]) => {
+        const instance =
+          typeof businessId === 'string' && businessId in instances
+            ? instances[businessId]
+            : target;
+        const method = Reflect.get(instance, property) as (
+          ...args: unknown[]
+        ) => unknown;
+        return method.call(instance, businessId, ...rest);
+      };
+    },
+  });
 }

@@ -129,6 +129,24 @@ When a text message isn't a command or button:
 - Both: respond 200 quickly, validate payload shapes, rate-limit per chat, never echo internal errors to the chat.
 - Secrets only from env (validated at startup); none of them are logged.
 
+## Admin REST API
+
+`apps/api/src/admin/` (`AdminController` → `AdminService`), contracts and zod schemas in `libs/shared/src/lib/admin.ts`. Every route needs a Firebase ID token (global `FirebaseAuthGuard`) and the owner claims (`OwnerGuard`); data is scoped to the claim's `businessId`.
+
+| Method              | Path                                    |                                                                                                                                        |
+| ------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| GET                 | `/api/admin/me`                         | the owner (uid, email, businessId)                                                                                                     |
+| GET                 | `/api/admin/bookings?from&to`           | bookings in a date range (≤ 62 days), with customer names                                                                              |
+| POST                | `/api/admin/bookings/:id/cancel`        | cancel (BookingService, frees the slot)                                                                                                |
+| POST                | `/api/admin/bookings/:id/complete`      | `{ status: 'done' \| 'no_show' }`                                                                                                      |
+| GET / POST / PATCH  | `/api/admin/services[/:id]`             | all services (inactive too), create, update                                                                                            |
+| GET / POST / PATCH  | `/api/admin/staff[/:id]`                | barbers; their services must exist                                                                                                     |
+| GET / PUT           | `/api/admin/staff/:id/hours[/:weekday]` | the week; replace one weekday's intervals                                                                                              |
+| GET / POST / DELETE | `/api/admin/days-off[/:id]`             | days off in a range; add (business-wide or one barber); remove                                                                         |
+| GET                 | `/api/admin/stats?from&to`              | totals, cancellation and no-show rates (of all bookings), per day; busiest local hours and per barber count visits (confirmed or done) |
+
+Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the user signs out and in again; the business must exist, and moving an owner to another business needs `--confirm`). Errors: 401 without a valid token, 403 without the owner claims, 400 validation, 404 unknown (including a business that doesn't exist), 409 slot or contention conflicts, 503 when the token can't be checked (Firebase unreachable). Emulator hosts are refused in production: with them the Admin SDK would accept unsigned tokens.
+
 ## Deployment (M4)
 
 api → Cloud Run (container from `apps/api/Dockerfile`), admin → Firebase Hosting (rewrites `/api/**` to Cloud Run), Telegram webhook → `https://<host>/api/telegram/webhook`, Cloud Scheduler job → reminders endpoint, GitHub Actions deploys main after CI.

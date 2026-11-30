@@ -31,6 +31,10 @@ export default {
       target: 'node',
       compiler: 'tsc',
       main: './src/main.ts',
+      additionalEntryPoints: [
+        // grant-owner.js: npx nx grant-owner api -- <email>
+        { entryName: 'grant-owner', entryPath: './src/grant-owner.ts' },
+      ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],
       optimization: false,
