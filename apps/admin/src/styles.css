@@ -58,6 +58,16 @@
   --status-done: oklch(0.58 0.15 150);
   --status-no-show: oklch(0.68 0.16 60);
   --status-cancelled: oklch(0.7 0.01 286);
+
+  /* Stats chart series (bookings per day, busiest hours, barbers). The
+     dataviz reference palette's first three categorical slots, checked as a
+     set with its validator for both themes (all pairs pass the colorblind
+     and normal-vision separation checks; light no-show and cancelled are a
+     step darker than the reference, for 3:1 against the card). Marks only:
+     chart text stays in the text tokens. */
+  --chart-visits: #257de0;
+  --chart-no-show: #e0631f;
+  --chart-cancelled: #009b7d;
 }
 
 :root.dark {
@@ -99,6 +109,10 @@
   --status-done: oklch(0.7 0.15 150);
   --status-no-show: oklch(0.75 0.15 60);
   --status-cancelled: oklch(0.55 0.01 286);
+
+  --chart-visits: #338ced;
+  --chart-no-show: #e76624;
+  --chart-cancelled: #00a888;
 }
 
 @theme inline {
@@ -106,6 +120,9 @@
   --color-status-done: var(--status-done);
   --color-status-no-show: var(--status-no-show);
   --color-status-cancelled: var(--status-cancelled);
+  --color-chart-visits: var(--chart-visits);
+  --color-chart-no-show: var(--chart-no-show);
+  --color-chart-cancelled: var(--chart-cancelled);
 }
 
 @layer base {

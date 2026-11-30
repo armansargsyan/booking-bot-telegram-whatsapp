@@ -1,0 +1,289 @@
+<main class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+  <header
+    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold tracking-tight">Stats</h1>
+      <p
+        class="text-sm text-muted-foreground"
+        data-testid="range-title"
+        aria-live="polite"
+      >
+        Last {{ shownDays() }} days · {{ rangeTitle() }}
+        <span class="whitespace-nowrap">· Yerevan time</span>
+      </p>
+    </div>
+    <div
+      class="inline-flex self-start rounded-md border p-0.5 sm:self-auto"
+      role="group"
+      aria-label="Range"
+    >
+      @for (option of rangeOptions; track option) {
+      <a
+        hlmBtn
+        size="sm"
+        [variant]="days() === option ? 'secondary' : 'ghost'"
+        [routerLink]="[]"
+        [queryParams]="{ range: option }"
+        [attr.aria-current]="days() === option ? 'page' : null"
+        [attr.data-testid]="'range-' + option"
+        >Last {{ option }} days</a
+      >
+      }
+    </div>
+  </header>
+
+  @if (stats.error()) {
+  <div hlmAlert variant="destructive" data-testid="load-error">
+    <h2 hlmAlertTitle>Couldn't load the stats</h2>
+    <p hlmAlertDescription>
+      The server didn't answer as expected.
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        type="button"
+        class="mt-2"
+        (click)="reload()"
+      >
+        Try again
+      </button>
+    </p>
+  </div>
+  } @else if (data(); as result) {
+  <div
+    class="flex flex-col gap-4 transition-opacity"
+    [class.opacity-60]="refreshing()"
+    [attr.aria-busy]="refreshing()"
+    data-testid="stats"
+  >
+    <section aria-label="Totals">
+      <dl class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div hlmCard size="sm" class="px-4" data-testid="kpi-bookings">
+          <dt class="text-muted-foreground">Bookings</dt>
+          <dd class="text-2xl font-semibold">{{ result.totals.bookings }}</dd>
+        </div>
+        <div hlmCard size="sm" class="px-4" data-testid="kpi-visits">
+          <dt class="text-muted-foreground">Visits</dt>
+          <dd class="text-2xl font-semibold">{{ visits() }}</dd>
+          <dd class="text-xs text-muted-foreground">
+            {{ result.totals.done }} done · {{ result.totals.confirmed }}
+            upcoming or not marked
+          </dd>
+        </div>
+        <div hlmCard size="sm" class="px-4" data-testid="kpi-cancelled">
+          <dt class="text-muted-foreground">Cancellation rate</dt>
+          <dd class="text-2xl font-semibold">
+            {{ formatPercent(result.cancellationRate) }}
+          </dd>
+          <dd class="text-xs text-muted-foreground">
+            {{ result.totals.cancelled }} of {{ plural(result.totals.bookings,
+            'booking') }}
+          </dd>
+        </div>
+        <div hlmCard size="sm" class="px-4" data-testid="kpi-no-show">
+          <dt class="text-muted-foreground">No-show rate</dt>
+          <dd class="text-2xl font-semibold">
+            {{ formatPercent(result.noShowRate) }}
+          </dd>
+          <dd class="text-xs text-muted-foreground">
+            {{ result.totals.noShow }} of {{ plural(result.totals.bookings,
+            'booking') }}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    @if (empty()) {
+    <p
+      class="rounded-lg border p-6 text-center text-sm text-muted-foreground"
+      data-testid="empty"
+    >
+      No bookings in the last {{ shownDays() }} days. Charts appear here once
+      customers book.
+    </p>
+    } @else {
+    <section hlmCard aria-labelledby="per-day-title" data-testid="per-day">
+      <div hlmCardHeader>
+        <h2 hlmCardTitle id="per-day-title">Bookings per day</h2>
+        <ul
+          class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+          aria-label="Legend"
+        >
+          @for (key of legend; track key) {
+          <li class="inline-flex items-center gap-1.5">
+            <span
+              class="size-2.5 rounded-[2px]"
+              [class]="series[key].swatch"
+              aria-hidden="true"
+            ></span>
+            {{ series[key].label }}
+          </li>
+          }
+        </ul>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-3">
+        <app-column-chart
+          [chart]="perDay()"
+          [label]="perDayLabel()"
+          [stacked]="true"
+        />
+        <details class="text-sm">
+          <summary class="cursor-pointer text-muted-foreground">
+            Show as table
+          </summary>
+          <div class="mt-2 overflow-x-auto">
+            <table
+              class="w-full text-left tabular-nums"
+              data-testid="per-day-table"
+            >
+              <caption class="sr-only">
+                Bookings per day
+              </caption>
+              <thead class="text-muted-foreground">
+                <tr>
+                  <th scope="col" class="py-1 pr-4 font-medium">Day</th>
+                  <th scope="col" class="py-1 pr-4 text-right font-medium">
+                    Bookings
+                  </th>
+                  <th scope="col" class="py-1 pr-4 text-right font-medium">
+                    Visits
+                  </th>
+                  <th scope="col" class="py-1 pr-4 text-right font-medium">
+                    No-shows
+                  </th>
+                  <th scope="col" class="py-1 text-right font-medium">
+                    Cancelled
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of result.perDay; track day.date) {
+                <tr class="border-t">
+                  <th
+                    scope="row"
+                    class="py-1 pr-4 font-normal whitespace-nowrap"
+                  >
+                    {{ formatShortDate(day.date) }}
+                  </th>
+                  <td class="py-1 pr-4 text-right">{{ day.total }}</td>
+                  <td class="py-1 pr-4 text-right">{{ dayVisits(day) }}</td>
+                  <td class="py-1 pr-4 text-right">{{ day.noShow }}</td>
+                  <td class="py-1 text-right">{{ day.cancelled }}</td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <section hlmCard aria-labelledby="hours-title" data-testid="hours">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle id="hours-title">Busiest hours</h2>
+          <p hlmCardDescription>Visits by start hour, Yerevan time</p>
+        </div>
+        <div hlmCardContent class="flex flex-col gap-3">
+          @if (hours().columns.length === 0) {
+          <p class="text-sm text-muted-foreground" data-testid="hours-empty">
+            No visits in this range: every booking was cancelled or a no-show.
+          </p>
+          } @else {
+          <app-column-chart [chart]="hours()" [label]="hoursLabel()" />
+          <details class="text-sm">
+            <summary class="cursor-pointer text-muted-foreground">
+              Show as table
+            </summary>
+            <div class="mt-2 overflow-x-auto">
+              <table
+                class="w-full text-left tabular-nums"
+                data-testid="hours-table"
+              >
+                <caption class="sr-only">
+                  Visits by start hour
+                </caption>
+                <thead class="text-muted-foreground">
+                  <tr>
+                    <th scope="col" class="py-1 pr-4 font-medium">Hour</th>
+                    <th scope="col" class="py-1 text-right font-medium">
+                      Visits
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (column of hours().columns; track column.key) {
+                  <tr class="border-t">
+                    <th scope="row" class="py-1 pr-4 font-normal">
+                      {{ column.heading }}
+                    </th>
+                    <td class="py-1 text-right">{{ column.total }}</td>
+                  </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+          }
+        </div>
+      </section>
+
+      <section hlmCard aria-labelledby="barbers-title" data-testid="barbers">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle id="barbers-title">Visits by barber</h2>
+          <p hlmCardDescription>Confirmed or done, busiest first</p>
+        </div>
+        <div hlmCardContent>
+          @if (barbers().length === 0) {
+          <p class="text-sm text-muted-foreground" data-testid="barbers-empty">
+            No visits in this range.
+          </p>
+          } @else {
+          <ul class="flex flex-col gap-3">
+            @for (row of barbers(); track row.staffId) {
+            <li class="flex flex-col gap-1" data-testid="barber">
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="truncate" data-testid="barber-name"
+                  >{{ row.name }}</span
+                >
+                <span class="shrink-0 tabular-nums" data-testid="barber-count"
+                  ><span class="font-medium"
+                    >{{ plural(row.count, 'visit') }}</span
+                  >
+                  <span class="text-muted-foreground">
+                    · {{ formatPercent(row.share) }}</span
+                  ></span
+                >
+              </div>
+              <div class="h-2 rounded-full bg-muted" aria-hidden="true">
+                <div
+                  class="h-full rounded-full bg-chart-visits"
+                  [style.width.%]="row.pct"
+                ></div>
+              </div>
+            </li>
+            }
+          </ul>
+          }
+        </div>
+      </section>
+    </div>
+    }
+  </div>
+  } @else {
+  <div class="flex flex-col gap-4" aria-busy="true" data-testid="loading">
+    <span class="sr-only">Loading the stats…</span>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+      <hlm-skeleton class="h-20 rounded-xl" />
+      }
+    </div>
+    <hlm-skeleton class="h-72 rounded-xl" />
+    <div class="grid gap-4 md:grid-cols-2">
+      <hlm-skeleton class="h-64 rounded-xl" />
+      <hlm-skeleton class="h-64 rounded-xl" />
+    </div>
+  </div>
+  }
+</main>

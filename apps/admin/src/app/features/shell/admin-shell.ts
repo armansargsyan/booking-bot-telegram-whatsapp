@@ -39,6 +39,7 @@ export class AdminShell {
     { id: 'services', path: '/services', label: 'Services' },
     { id: 'staff', path: '/staff', label: 'Staff' },
     { id: 'days-off', path: '/days-off', label: 'Days off' },
+    { id: 'stats', path: '/stats', label: 'Stats' },
   ] as const;
 
   constructor() {
