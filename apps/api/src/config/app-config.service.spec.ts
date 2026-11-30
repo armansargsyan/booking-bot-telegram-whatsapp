@@ -13,6 +13,8 @@ const ALL_KEYS = [
   'WHATSAPP_PHONE_NUMBER_ID',
   'WHATSAPP_VERIFY_TOKEN',
   'WHATSAPP_APP_SECRET',
+  'WHATSAPP_REMINDER_TEMPLATE',
+  'WHATSAPP_TEMPLATE_LANG',
   'OPENAI_API_KEY',
   'OPENAI_MODEL',
 ];
@@ -75,6 +77,7 @@ describe('AppConfigService', () => {
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
       verifyToken: env.WHATSAPP_VERIFY_TOKEN,
       appSecret: env.WHATSAPP_APP_SECRET,
+      reminderTemplate: null,
     });
     expect(config.openai).toEqual({
       apiKey: env.OPENAI_API_KEY,
@@ -92,6 +95,20 @@ describe('AppConfigService', () => {
     const config = await compile();
 
     expect(config.openai?.model).toBe('gpt-5.4-nano');
+  });
+
+  it('exposes the WhatsApp reminder template, in English by default', async () => {
+    stub({ ...env, WHATSAPP_REMINDER_TEMPLATE: 'visit_reminder' });
+    expect((await compile()).whatsapp?.reminderTemplate).toEqual({
+      name: 'visit_reminder',
+      language: 'en',
+    });
+
+    stub({ WHATSAPP_TEMPLATE_LANG: 'hy' });
+    expect((await compile()).whatsapp?.reminderTemplate).toEqual({
+      name: 'visit_reminder',
+      language: 'hy',
+    });
   });
 
   it('returns null for channels that are not configured', async () => {

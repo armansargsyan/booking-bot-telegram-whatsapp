@@ -21,7 +21,8 @@ import {
   FirestoreConversationRepository,
 } from '../conversation/conversation.repository';
 import { FirestoreCustomersRepository } from '../customers/customers.repository';
-import { FirestoreProcessedUpdatesRepository } from '../telegram/processed-updates.repository';
+import { FirestoreProcessedUpdatesRepository } from '../webhooks/processed-updates.repository';
+import { FirestoreWhatsAppMenusRepository } from '../whatsapp/whatsapp-menus.repository';
 import { paths } from './firestore-paths';
 
 const host = process.env['FIRESTORE_EMULATOR_HOST'];
@@ -418,5 +419,68 @@ describe.skipIf(!host)('Firestore repositories (emulator)', () => {
       repo.claim(B, 'telegram_3', now),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('processed updates: expire after the default 48h or the given TTL', async () => {
+    const repo = new FirestoreProcessedUpdatesRepository(db);
+    const now = new Date('2026-11-30T05:00:00Z');
+    await repo.claim(B, 'telegram_9', now);
+    await repo.claim(B, 'whatsapp_abc', now, 192);
+    const expiry = async (id: string) =>
+      (
+        (await db.collection(paths.processedUpdates(B)).doc(id).get()).get(
+          'expiresAt',
+        ) as Timestamp
+      ).toMillis();
+    expect(await expiry('telegram_9')).toBe(now.getTime() + 48 * 3_600_000);
+    expect(await expiry('whatsapp_abc')).toBe(now.getTime() + 192 * 3_600_000);
+  });
+
+  it('whatsapp menus: saves the latest paginated menu per chat with a TTL', async () => {
+    const repo = new FirestoreWhatsAppMenusRepository(db);
+    const now = new Date('2026-11-30T05:00:00Z');
+    expect(await repo.get(B, '37499000000', now)).toBeNull();
+    const menu = {
+      key: 'AbCdEfGhIj',
+      message: {
+        text: 'Tue 1 Dec: which time?',
+        options: [
+          { id: 'slot:29400000', label: '10:00' },
+          { id: 'nav:home', label: 'Main menu' },
+        ],
+      },
+    };
+    await repo.save(B, '37499000000', menu, now);
+    expect(await repo.get(B, '37499000000', now)).toEqual(menu);
+    const stored = await db
+      .collection(paths.whatsappMenus(B))
+      .doc('37499000000')
+      .get();
+    expect((stored.get('expiresAt') as Timestamp).toMillis()).toBe(
+      now.getTime() + 24 * 3_600_000,
+    );
+
+    await repo.save(
+      B,
+      '37499000000',
+      { key: 'ZZZZZZZZZZ', message: { text: 'x' } },
+      now,
+    );
+    expect(await repo.get(B, '37499000000', now)).toEqual({
+      key: 'ZZZZZZZZZZ',
+      message: { text: 'x', options: [] },
+    });
+    // A malformed document reads as no menu; unsafe chat ids never become paths.
+    await db.collection(paths.whatsappMenus(B)).doc('1').set({ key: 1 });
+    expect(await repo.get(B, '1', now)).toBeNull();
+    // Expired but not yet deleted by the TTL policy: no menu.
+    expect(
+      await repo.get(
+        B,
+        '37499000000',
+        new Date(now.getTime() + 24 * 3_600_000),
+      ),
+    ).toBeNull();
+    await expect(repo.get(B, '../x', now)).rejects.toThrow();
   });
 });

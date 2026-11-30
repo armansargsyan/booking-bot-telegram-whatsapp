@@ -10,7 +10,10 @@ import { Clock } from '../common/clock';
 import { errorName } from '../common/error-name';
 import { EntityNotFoundError } from '../common/errors';
 import { AppConfigService } from '../config/app-config.service';
-import { reminderMessage } from '../conversation/reminder-message';
+import {
+  reminderFacts,
+  reminderMessage,
+} from '../conversation/reminder-message';
 import { CustomersRepository } from '../customers/customers.repository';
 import { ChannelAdapters } from './channel-adapters';
 
@@ -74,13 +77,21 @@ export class RemindersService {
     // One at a time: a handful per run, and gentle on channel rate limits.
     for (const candidate of due) {
       const customer = customers.get(candidate.customerId);
-      const adapter = customer ? this.adapters.for(customer.channel) : null;
+      const sender = customer ? this.adapters.for(customer.channel) : null;
       // Booked or moved here after its reminder time (`updatedAt`: set by
       // booking and rescheduling, not by claims): the customer just got a
       // confirmation, so the catch-up window must not remind them now.
       // claimReminder re-checks this inside its transaction.
       const remindAt = candidate.startAt.getTime() - REMINDER_LEAD_MIN * 60_000;
-      if (!customer || !adapter || candidate.updatedAt.getTime() > remindAt) {
+      if (!customer || !sender || candidate.updatedAt.getTime() > remindAt) {
+        result.skipped++;
+        continue;
+      }
+      if (!sender.canRemind(customer, now)) {
+        // WhatsApp outside its 24-hour window without a template: not claimed.
+        this.logger.warn(
+          `reminder skipped: ${customer.channel} can't reach the customer now`,
+        );
         result.skipped++;
         continue;
       }
@@ -105,9 +116,14 @@ export class RemindersService {
 
       try {
         const names = await this.names(businessId, claimed);
-        await adapter.send(
-          customer.chatId,
-          reminderMessage(business, claimed, now, names),
+        await sender.send(
+          customer,
+          {
+            bookingId: claimed.id,
+            message: reminderMessage(business, claimed, now, names),
+            facts: reminderFacts(business, claimed, now, names),
+          },
+          now,
         );
         result.sent++;
       } catch (error) {

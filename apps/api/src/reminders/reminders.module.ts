@@ -4,6 +4,7 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { BusinessModule } from '../business/business.module';
 import { CustomersModule } from '../customers/customers.module';
 import { TelegramModule } from '../telegram/telegram.module';
+import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { ChannelAdapters, ConfiguredChannelAdapters } from './channel-adapters';
 import { RemindersController } from './reminders.controller';
 import { RemindersService } from './reminders.service';
@@ -18,6 +19,7 @@ import { SchedulerGuard } from './scheduler.guard';
     BusinessModule,
     CustomersModule,
     TelegramModule,
+    WhatsAppModule,
   ],
   controllers: [RemindersController],
   providers: [

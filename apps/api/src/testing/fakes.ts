@@ -63,6 +63,17 @@ import type {
 } from '../conversation/messaging';
 import type { ChatProfile, Customer } from '../customers/customer.model';
 import { CustomersRepository } from '../customers/customers.repository';
+import { ProcessedUpdatesRepository } from '../webhooks/processed-updates.repository';
+import {
+  type ListRow,
+  WhatsAppClient,
+  type WhatsAppMessage,
+} from '../whatsapp/whatsapp.client';
+import {
+  MENU_TTL_HOURS,
+  type StoredMenu,
+  WhatsAppMenusRepository,
+} from '../whatsapp/whatsapp-menus.repository';
 
 /** Everything the fakes read and write. */
 export class Store {
@@ -592,4 +603,94 @@ export function fakeFreeTextPlanner(
     new IntentService(extractor),
     new FreeTextRateLimiter(),
   );
+}
+
+/** Webhook dedupe in memory; `fail` makes claims throw (Firestore down). */
+export class MemoryProcessedUpdates extends ProcessedUpdatesRepository {
+  readonly seen = new Map<string, number | undefined>();
+  fail = false;
+
+  async claim(
+    _businessId: string,
+    key: string,
+    _now: Date,
+    ttlHours?: number,
+  ): Promise<boolean> {
+    if (this.fail) throw new Error('14 UNAVAILABLE: firestore');
+    if (this.seen.has(key)) return false;
+    this.seen.set(key, ttlHours);
+    return true;
+  }
+}
+
+/** WhatsApp's paginated menus in memory. */
+export class MemoryWhatsAppMenus extends WhatsAppMenusRepository {
+  readonly menus = new Map<string, { menu: StoredMenu; savedAt: Date }>();
+  fail = false;
+
+  async save(businessId: string, chatId: string, menu: StoredMenu, now: Date) {
+    if (this.fail) throw new Error('14 UNAVAILABLE: firestore');
+    this.menus.set(`${businessId}/${chatId}`, {
+      menu: structuredClone(menu),
+      savedAt: now,
+    });
+  }
+
+  async get(businessId: string, chatId: string, now: Date) {
+    const stored = this.menus.get(`${businessId}/${chatId}`);
+    const fresh =
+      stored &&
+      now.getTime() < stored.savedAt.getTime() + MENU_TTL_HOURS * 3_600_000;
+    return fresh ? structuredClone(stored.menu) : null;
+  }
+}
+
+/** The Graph API, recorded: no network. `fail` makes the next sends throw. */
+export class FakeWhatsAppClient extends WhatsAppClient {
+  readonly sent: { to: string; message: WhatsAppMessage }[] = [];
+  fail: Error | null = null;
+
+  async send(to: string, message: WhatsAppMessage): Promise<void> {
+    if (this.fail) throw this.fail;
+    this.sent.push({ to, message: structuredClone(message) });
+  }
+
+  get last(): WhatsAppMessage {
+    const last = this.sent.at(-1);
+    if (!last) throw new Error('nothing sent yet');
+    return last.message;
+  }
+
+  /** The last message's text (body of a text or interactive message). */
+  text(): string {
+    const last = this.last;
+    if (last.type === 'text') return last.text.body;
+    if (last.type === 'interactive') return last.interactive.body.text;
+    return '';
+  }
+
+  /** Button titles or list row titles of the last message. */
+  choices(): { id: string; title: string }[] {
+    const last = this.last;
+    if (last.type !== 'interactive') return [];
+    return last.interactive.type === 'button'
+      ? last.interactive.action.buttons.map((b) => b.reply)
+      : last.interactive.action.sections.flatMap((s) =>
+          s.rows.map((r: ListRow) => ({ id: r.id, title: r.title })),
+        );
+  }
+
+  /** The id of the button or row with this title (exact, or first starting with it). */
+  payload(title: string): string {
+    const choices = this.choices();
+    const choice =
+      choices.find((c) => c.title === title) ??
+      choices.find((c) => c.title.startsWith(title));
+    if (!choice) {
+      throw new Error(
+        `no choice "${title}" in [${choices.map((c) => c.title).join(', ')}]`,
+      );
+    }
+    return choice.id;
+  }
 }

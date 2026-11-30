@@ -14,6 +14,7 @@ import { FirebaseModule } from '../firebase/firebase.module';
 import { HealthModule } from '../health/health.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import { TelegramModule } from '../telegram/telegram.module';
+import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { TelegramModule } from '../telegram/telegram.module';
     AuthModule,
     AdminModule,
     TelegramModule,
+    WhatsAppModule,
     RemindersModule,
     HealthModule,
   ],

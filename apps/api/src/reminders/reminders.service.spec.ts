@@ -11,8 +11,10 @@ import type { Booking } from '../bookings/booking.model';
 import { FixedClock } from '../common/clock';
 import { ConflictError } from '../common/errors';
 import type { AppConfigService } from '../config/app-config.service';
-import type { MessagingAdapter } from '../conversation/messaging';
-import { reminderMessage } from '../conversation/reminder-message';
+import {
+  reminderFacts,
+  reminderMessage,
+} from '../conversation/reminder-message';
 import {
   FakeAdapter,
   FakeBookings,
@@ -26,6 +28,11 @@ import {
   Store,
 } from '../testing/fakes';
 import { ChannelAdapters } from './channel-adapters';
+import {
+  adapterReminderSender,
+  type Reminder,
+  type ReminderSender,
+} from './reminder-sender';
 import { RemindersService } from './reminders.service';
 
 const B = 'fade-and-co';
@@ -39,7 +46,7 @@ describe('RemindersService', () => {
   let bookingService: FakeBookingService;
   let telegram: FakeAdapter;
   let reminders: RemindersService;
-  let adapters: Partial<Record<Channel, MessagingAdapter>>;
+  let adapters: Partial<Record<Channel, ReminderSender>>;
 
   function booking(id: string, startAt: Date, extra: Partial<Booking> = {}) {
     const b: Booking = {
@@ -134,7 +141,7 @@ describe('RemindersService', () => {
     );
     bookingService = new FakeBookingService(d, availability);
     telegram = new FakeAdapter('telegram');
-    adapters = { telegram };
+    adapters = { telegram: adapterReminderSender(telegram) };
     const channelAdapters: ChannelAdapters = {
       for: (channel) => adapters[channel] ?? null,
     };
@@ -345,6 +352,43 @@ describe('RemindersService', () => {
     expect(d.bookings.every((b) => b.reminderSentAt === null)).toBe(true);
   });
 
+  it('a channel that can’t reach the customer now is skipped, unclaimed and logged', async () => {
+    booking('wa', at('2026-11-30T07:00:00Z'), {
+      customerId: 'whatsapp_37499000000',
+      source: 'whatsapp',
+    });
+    const sent: Reminder[] = [];
+    let reachable = false;
+    adapters.whatsapp = {
+      canRemind: () => reachable,
+      send: async (_customer, reminder) => {
+        sent.push(reminder);
+      },
+    };
+    expect(await reminders.run()).toMatchObject({ due: 1, skipped: 1 });
+    expect(d.bookings[0].reminderSentAt).toBeNull();
+    expect(logged).toContain(
+      "reminder skipped: whatsapp can't reach the customer now",
+    );
+
+    reachable = true;
+    expect(await reminders.run()).toMatchObject({ due: 1, sent: 1 });
+    // The sender gets the message and its parts (for a template).
+    expect(sent[0]).toMatchObject({
+      bookingId: 'wa',
+      facts: {
+        what: 'Haircut with Aram',
+        when: 'today at 11:00',
+        where: 'Fade & Co Barbershop, 1 Example St, Yerevan',
+      },
+    });
+    expect(sent[0].message.options?.map((o) => o.id)).toEqual([
+      'rem:k:wa',
+      'rem:c:wa',
+      'rem:r:wa',
+    ]);
+  });
+
   it('a failed name lookup still sends a plainer reminder', async () => {
     booking('bk1', at('2026-11-30T07:00:00Z'));
     d.services = [];
@@ -394,6 +438,21 @@ describe('reminderMessage', () => {
     expect(message.text).toBe(
       'Reminder: Your appointment, today at 05:00, Fade & Co Barbershop. See you soon!',
     );
+  });
+
+  it('exposes its parts for templates, without the address when there is none', () => {
+    expect(
+      reminderFacts(
+        business,
+        { startAt: at('2026-12-01T01:00:00Z') },
+        at('2026-11-30T23:00:00Z'),
+        { service: 'Beard trim' },
+      ),
+    ).toEqual({
+      what: 'Beard trim',
+      when: 'today at 05:00',
+      where: 'Fade & Co Barbershop',
+    });
   });
 
   it('falls back to the full date further out', () => {

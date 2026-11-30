@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { secretMatches } from './secret';
+import { secretMatches } from '../webhooks/secret';
 
 export const SECRET_HEADER = 'x-telegram-bot-api-secret-token';
 

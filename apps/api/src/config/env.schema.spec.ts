@@ -35,6 +35,7 @@ describe('validateEnv', () => {
       PORT: 3000,
       BUSINESS_ID: 'fade-and-co',
       OPENAI_MODEL: 'gpt-5.4-mini',
+      WHATSAPP_TEMPLATE_LANG: 'en',
     });
   });
 
@@ -51,7 +52,11 @@ describe('validateEnv', () => {
       GOOGLE_APPLICATION_CREDENTIALS: '/tmp/fake.json',
       BUSINESS_ID: 'fade-and-co',
     };
-    expect(validateEnv(full)).toEqual({ ...full, PORT: 8080 });
+    expect(validateEnv(full)).toEqual({
+      ...full,
+      PORT: 8080,
+      WHATSAPP_TEMPLATE_LANG: 'en',
+    });
   });
 
   it('ignores variables it does not know (e.g. the admin web config)', () => {
@@ -206,6 +211,26 @@ describe('validateEnv', () => {
     }
   });
 
+  it('accepts a reminder template only with WhatsApp configured', () => {
+    expect(
+      validateEnv({
+        ...minimal,
+        ...whatsapp,
+        WHATSAPP_REMINDER_TEMPLATE: 'visit_reminder',
+        WHATSAPP_TEMPLATE_LANG: 'en_US',
+      }),
+    ).toMatchObject({
+      WHATSAPP_REMINDER_TEMPLATE: 'visit_reminder',
+      WHATSAPP_TEMPLATE_LANG: 'en_US',
+    });
+    expect(validateEnv(minimal).WHATSAPP_TEMPLATE_LANG).toBe('en');
+    expect(
+      errorOf({ ...minimal, WHATSAPP_REMINDER_TEMPLATE: 'visit_reminder' }),
+    ).toContain(
+      'WHATSAPP_REMINDER_TEMPLATE: needs the WhatsApp variables set too',
+    );
+  });
+
   it('rejects malformed values without echoing them', () => {
     const bad = {
       TELEGRAM_BOT_TOKEN: 'not-a-token-value',
@@ -214,6 +239,8 @@ describe('validateEnv', () => {
       WHATSAPP_PHONE_NUMBER_ID: 'abc',
       WHATSAPP_VERIFY_TOKEN: 'tiny',
       WHATSAPP_APP_SECRET: 'zz-not-hex-zz',
+      WHATSAPP_REMINDER_TEMPLATE: 'Visit Reminder!',
+      WHATSAPP_TEMPLATE_LANG: 'english',
       OPENAI_API_KEY: 'pk-not-openai-key-value',
       OPENAI_MODEL: 'gpt 5 with spaces',
       FIRESTORE_EMULATOR_HOST: 'localhost',
