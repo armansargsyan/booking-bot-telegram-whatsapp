@@ -21,6 +21,7 @@ import {
   FirestoreConversationRepository,
 } from '../conversation/conversation.repository';
 import { FirestoreCustomersRepository } from '../customers/customers.repository';
+import { FirestoreProcessedUpdatesRepository } from '../telegram/processed-updates.repository';
 import { paths } from './firestore-paths';
 
 const host = process.env['FIRESTORE_EMULATOR_HOST'];
@@ -404,5 +405,18 @@ describe.skipIf(!host)('Firestore repositories (emulator)', () => {
       new Date(now.getTime() + 31 * 60_000),
     );
     expect(expired).toMatchObject({ state: 'idle', version: first.version });
+  });
+
+  it('processed updates: the first claim wins, repeats are refused', async () => {
+    const repo = new FirestoreProcessedUpdatesRepository(db);
+    const now = new Date('2026-11-30T05:00:00Z');
+    expect(await repo.claim(B, 'telegram_1', now)).toBe(true);
+    expect(await repo.claim(B, 'telegram_1', now)).toBe(false);
+    expect(await repo.claim(B, 'telegram_2', now)).toBe(true);
+    const results = await Promise.all([
+      repo.claim(B, 'telegram_3', now),
+      repo.claim(B, 'telegram_3', now),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
   });
 });

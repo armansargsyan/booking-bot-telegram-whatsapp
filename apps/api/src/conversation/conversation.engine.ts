@@ -35,6 +35,10 @@ import { encode, parse, type Payload } from './payloads';
 
 /** At most this many bookable dates are offered at once. */
 const MAX_DATES = 7;
+/** At most this many times per day are offered (chat keyboards are limited). */
+const MAX_SLOTS = 48;
+/** At most this many upcoming bookings are listed. */
+const MAX_LISTED_BOOKINGS = 20;
 
 const BACK: ReplyOption = {
   id: encode({ type: 'nav', to: 'back' }),
@@ -605,7 +609,7 @@ export class ConversationEngine {
         return {
           text: `${formatDate(draft.date, tz)}: which time?`,
           options: [
-            ...slots.map((slot) => ({
+            ...slots.slice(0, MAX_SLOTS).map((slot) => ({
               id: encode({ type: 'slot', startAt: slot.startAt }),
               label: formatTime(slot.startAt, tz),
             })),
@@ -651,7 +655,7 @@ export class ConversationEngine {
         return {
           text: 'Your upcoming bookings:',
           options: [
-            ...upcoming.map((b) => ({
+            ...upcoming.slice(0, MAX_LISTED_BOOKINGS).map((b) => ({
               id: encode({ type: 'booking', bookingId: b.id }),
               label: `${formatDateTime(b.startAt, tz)} · ${names.get(b.serviceId) ?? 'Booking'}`,
             })),

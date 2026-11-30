@@ -36,6 +36,12 @@ export default {
         { entryName: 'seed-demo', entryPath: './src/seed-demo.ts' },
         // grant-owner.js: npx nx grant-owner api -- <email>
         { entryName: 'grant-owner', entryPath: './src/grant-owner.ts' },
+        // telegram-webhook.js / telegram-poll.js: see src/telegram/.
+        {
+          entryName: 'telegram-webhook',
+          entryPath: './src/telegram-webhook.ts',
+        },
+        { entryName: 'telegram-poll', entryPath: './src/telegram-poll.ts' },
       ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],

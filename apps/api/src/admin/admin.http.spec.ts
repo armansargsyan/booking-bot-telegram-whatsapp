@@ -270,6 +270,14 @@ describe('admin REST API (HTTP)', () => {
 
   afterAll(async () => {
     await app.close();
+    Logger.overrideLogger([
+      'log',
+      'error',
+      'warn',
+      'debug',
+      'verbose',
+      'fatal',
+    ]);
   });
 
   beforeEach(reset);

@@ -11,7 +11,8 @@
     "format": "nx format:write",
     "format:check": "nx format:check",
     "emulators": "npx -y firebase-tools@14 emulators:start --only auth,firestore --export-on-exit=.emulator-data $([ -d .emulator-data ] && echo --import=.emulator-data)",
-    "emulators:reset": "rm -rf .emulator-data"
+    "emulators:reset": "rm -rf .emulator-data",
+    "bot:dev": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-booking-bot \"FIREBASE_PROJECT_ID=demo-booking-bot npx nx seed-demo api && FIREBASE_PROJECT_ID=demo-booking-bot npx nx telegram-poll api\""
   },
   "private": true,
   "devDependencies": {
@@ -83,6 +84,7 @@
     "class-variance-authority": "^0.7.0",
     "cn": "^0.5.2",
     "firebase-admin": "^14.5.1",
+    "grammy": "^1.48.0",
     "luxon": "^3.7.2",
     "reflect-metadata": "^0.2.0",
     "rxjs": "~7.8.0",

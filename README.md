@@ -45,6 +45,16 @@ npm run emulators             # Auth :9099, Firestore :8080, emulator UI :4000; 
 npm run emulators:reset       # start from an empty emulator next time
 ```
 
+### Run the Telegram bot locally
+
+With `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` in `.env` (from BotFather) and Java 21+ for the emulator:
+
+```sh
+npm run bot:dev     # Firestore emulator + demo seed + long polling; message the bot in Telegram, Ctrl-C to stop
+```
+
+Polling needs no public URL, so it only runs while no webhook is set (`npx nx telegram-webhook api -- info`). In production the bot uses the webhook instead: `npx nx telegram-webhook api -- set https://<api-host>` registers `https://<api-host>/api/telegram/webhook` with the secret.
+
 ### Demo data
 
 ```sh

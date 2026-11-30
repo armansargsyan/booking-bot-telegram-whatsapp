@@ -103,6 +103,29 @@
         "command": "node --env-file-if-exists=.env dist/apps/api/grant-owner.js",
         "cwd": "{workspaceRoot}"
       }
+    },
+    "telegram-webhook": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "metadata": {
+        "description": "Sets, shows or deletes the Telegram webhook: -- set https://<api-host> | info | delete."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/telegram-webhook.js",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "telegram-poll": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "continuous": true,
+      "metadata": {
+        "description": "Local development: polls Telegram for updates and runs them through the bot (no public URL needed). Not with a webhook set."
+      },
+      "options": {
+        "command": "node --env-file-if-exists=.env dist/apps/api/telegram-poll.js",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }

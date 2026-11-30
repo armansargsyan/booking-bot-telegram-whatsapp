@@ -12,6 +12,7 @@ import { ConversationModule } from '../conversation/conversation.module';
 import { CustomersModule } from '../customers/customers.module';
 import { FirebaseModule } from '../firebase/firebase.module';
 import { HealthModule } from '../health/health.module';
+import { TelegramModule } from '../telegram/telegram.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { HealthModule } from '../health/health.module';
     ConversationModule,
     AuthModule,
     AdminModule,
+    TelegramModule,
     HealthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: DomainExceptionFilter }],

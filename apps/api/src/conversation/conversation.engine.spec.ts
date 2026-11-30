@@ -686,4 +686,17 @@ describe('conversation engine', () => {
       expect(redact('+37499000000')).toBe('+<n>');
     });
   });
+
+  it('offers at most 48 times a day, so chat keyboards stay within limits', async () => {
+    if (d.business) d.business.slotStepMin = 5;
+    await new FakeHours(d).setDay(B, 'aram', 2, [
+      { start: '08:00', end: '20:00' },
+    ]);
+    await send(anna.command('book'));
+    await press('Beard trim');
+    await press('Aram');
+    await press('Tue 1 Dec');
+    const times = adapter.labels().filter((l) => /^\d\d:\d\d$/.test(l));
+    expect(times).toHaveLength(48);
+  });
 });
