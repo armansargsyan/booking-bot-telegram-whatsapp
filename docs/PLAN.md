@@ -29,18 +29,18 @@ Admin (Angular) ──▶ /api/admin/* (Firebase ID token, owner role) ──▶
 
 One business document; everything else under it so a second business is just another document.
 
-| Path                                       | Fields                                                                                                                                                                                                                                                                          |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `businesses/{businessId}`                  | `name`, `timezone` (`Asia/Yerevan`), `currency` (`AMD`), `slotStepMin` (15), `minLeadMin` (60), `horizonDays` (14), `address`, `phone`                                                                                                                                          |
-| `…/services/{serviceId}`                   | `name`, `durationMin`, `price` (integer AMD), `active`, `order`                                                                                                                                                                                                                 |
-| `…/staff/{staffId}`                        | `name`, `serviceIds[]`, `active`, `order`                                                                                                                                                                                                                                       |
-| `…/staff/{staffId}/workingHours/{weekday}` | `weekday` (1=Mon…7=Sun), `intervals: [{start: "10:00", end: "20:00"}]` (empty = day off)                                                                                                                                                                                        |
-| `…/daysOff/{date_business\|date_staff_id}` | `date`, `staffId` (null = whole business closed), `reason`                                                                                                                                                                                                                      |
-| `…/bookings/{bookingId}`                   | `serviceId`, `staffId`, `customerId`, `startAt`, `endAt` (UTC), `date` (business-local), `status`: `confirmed` \| `cancelled` \| `no_show` \| `done`, `source`: `telegram` \| `whatsapp` \| `admin`, `priceSnapshot`, `reminderSentAt`, `createdAt`, `updatedAt`, `cancelledBy` |
-| `…/slotLocks/{staffId_date_HHmm}`          | `bookingId` — one doc per `slotStepMin` cell a confirmed booking covers                                                                                                                                                                                                         |
-| `…/customers/{channel_chatId}`             | `channel`, `chatId`, `name`, `phone?`, `language`, `createdAt`, `lastSeenAt`                                                                                                                                                                                                    |
-| `…/conversations/{channel_chatId}`         | `state`, `draft` ({serviceId, staffId \| "any", date, startAt, bookingId, rescheduleOf}), `updatedAt`, `expiresAt` (TTL)                                                                                                                                                        |
-| `…/processedUpdates/{channel_updateId}`    | `expiresAt` (TTL) — webhook dedupe                                                                                                                                                                                                                                              |
+| Path                                       | Fields                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `businesses/{businessId}`                  | `name`, `timezone` (`Asia/Yerevan`), `currency` (`AMD`), `slotStepMin` (15), `minLeadMin` (60), `horizonDays` (14), `address`, `phone`                                                                                                                                                         |
+| `…/services/{serviceId}`                   | `name`, `durationMin`, `price` (integer AMD), `active`, `order`                                                                                                                                                                                                                                |
+| `…/staff/{staffId}`                        | `name`, `serviceIds[]`, `active`, `order`                                                                                                                                                                                                                                                      |
+| `…/staff/{staffId}/workingHours/{weekday}` | `weekday` (1=Mon…7=Sun), `intervals: [{start: "10:00", end: "20:00"}]` (empty = day off)                                                                                                                                                                                                       |
+| `…/daysOff/{date_business\|date_staff_id}` | `date`, `staffId` (null = whole business closed), `reason`                                                                                                                                                                                                                                     |
+| `…/bookings/{bookingId}`                   | `serviceId`, `staffId`, `customerId`, `startAt`, `endAt` (UTC), `date` (business-local), `status`: `confirmed` \| `cancelled` \| `no_show` \| `done`, `source`: `telegram` \| `whatsapp` \| `admin`, `priceSnapshot`, `reminderSentAt`, `slotLockIds`, `createdAt`, `updatedAt`, `cancelledBy` |
+| `…/slotLocks/{staffId_epochMinute}`        | `bookingId`, `staffId`, `startAt` — one doc per `slotStepMin` cell a confirmed booking covers                                                                                                                                                                                                  |
+| `…/customers/{channel_chatId}`             | `channel`, `chatId`, `name`, `phone?`, `language`, `createdAt`, `lastSeenAt`                                                                                                                                                                                                                   |
+| `…/conversations/{channel_chatId}`         | `state`, `draft` ({serviceId, staffId \| "any", date, startAt, bookingId, rescheduleOf}), `updatedAt`, `expiresAt` (TTL)                                                                                                                                                                       |
+| `…/processedUpdates/{channel_updateId}`    | `expiresAt` (TTL) — webhook dedupe                                                                                                                                                                                                                                                             |
 
 Admin owners: Firebase custom claims `{ role: 'owner', businessId }`, set by a server-side script.
 
@@ -50,18 +50,34 @@ Code: shared value types and validators in `libs/shared` (`booking.ts`); in `app
 
 ## Availability algorithm
 
+Code: `apps/api/src/availability/` — `slots.ts` (pure), `AvailabilityService` (loads the inputs), `BookingService` (the only writer of bookings), `slot-locks.ts`. Time zone math uses **Luxon** (Node 24, our runtime, has no `Temporal`).
+
 `getSlots(serviceId, date, staffId | 'any')`:
 
-1. Candidate staff: active, offer the service (all of them for "any").
-2. For each staff member: working intervals for the weekday, minus business-wide and personal days off.
-3. Subtract `confirmed` bookings of that staff on that date (as `[startAt, endAt)` intervals).
-4. Walk each free interval in `slotStepMin` steps; keep a start `s` when `s + durationMin ≤ intervalEnd`.
-5. Drop starts before `now + minLeadMin` and dates beyond `horizonDays`.
-6. "Any": union of starts; for each start, assign the staff member with the fewest bookings that day (tie → `order`).
+1. Candidate staff: active and offering the service (all of them for "any"). A business-wide day off → no slots.
+2. For each barber: working intervals for the weekday (ISO, from the business-local date), or none on their day off.
+3. Subtract their `confirmed` bookings that date (`[startAt, endAt)`; back-to-back is fine).
+4. Walk the slot grid: starts are multiples of `slotStepMin` after **local** midnight (an interval opening at 10:10 starts at 10:15); keep `s` when `s + durationMin ≤ intervalEnd`.
+5. Drop starts before `now + minLeadMin`. Bookable dates are today … today + `horizonDays` − 1, business-local.
+6. "Any": one slot per start time, given to the barber with the fewest confirmed bookings that day (tie → lower `order`).
 
-All of it is a pure function over plain data (heavily unit-tested: day boundaries, intervals that end exactly at closing, back-to-back bookings, past times, days off); the Firestore layer only loads the inputs.
+Wall times become instants by setting the local hour and minute (not by adding elapsed minutes), so the grid stays right on DST days; the specs cover Yerevan (UTC+4, no DST) and Europe/Berlin across a change.
 
-**No double booking.** `BookingService.book()` runs in a Firestore transaction: read the `slotLocks` cells covered by `[startAt, endAt)`; if any exists → `SlotTakenError` (the bot offers fresh slots); else create the booking and all its locks. Cancel/no-show delete the locks in the same transaction; reschedule = new locks + delete old ones in one transaction. Transactions serialize concurrent attempts on the same cell, so two customers can't both win.
+**No double booking.** A booking holds one `slotLocks` document per grid cell it covers, at the id `${staffId}_${epochMinute}` (stored on the booking as `slotLockIds`). Since starts are on the grid, two overlapping bookings always share a cell. `BookingService` runs every write in a Firestore transaction that first reads (all reads before writes):
+
+- the lock documents it needs: one held by another booking → `SlotUnavailableError('taken')`;
+- the barber's bookings that day: any overlapping confirmed one → `taken` (a safety net for off-grid data or a changed `slotStepMin`).
+
+A slot that isn't in the current availability at all → `SlotUnavailableError('not_available')`. Two transactions racing for a cell read the same lock document, so Firestore commits only one; the emulator specs race five bookings for one slot and get exactly one winner.
+
+Inside the transaction it also re-reads the day-off documents (deterministic ids `{date}_business` / `{date}_staff_{id}`) and the barber (still active, still offers the service) → `not_available`. Working hours are not re-read: an hours change racing a booking can let that one booking through, and the owner sees it in the calendar.
+
+- **book**: creates the booking (`confirmed`, price snapshot, business-local `date`) and its locks. For "any", the barber is picked before the transaction; if a concurrent booking wins that barber's slot, it retries (up to 3 times) with fresh availability, so another free barber gets it.
+- **reschedule**: same booking id; availability ignores the booking's own time (it may move onto overlapping time), swaps the locks, and resets `reminderSentAt` only when the time changes. A no-op (same barber and time) writes nothing. If the booking changed between the first read and the transaction → `ConflictError`.
+- **cancel** / **complete** (`done`, `no_show`): only from `confirmed`; deletes the locks.
+- Chat flows pass the `customerId`: a customer can only change their own bookings (otherwise `EntityNotFoundError`), and only before they start (`InvalidDataError`), so a stale button can't turn a no-show into a cancellation. Owners can close any confirmed booking.
+- Contention that outlasts Firestore's retries (gRPC `ABORTED`, or an invalidated/expired transaction) never surfaces as a provider error: booking writes throw `SlotUnavailableError('taken')`, closing throws `ConflictError` (both 409 at the edge).
+- "Now" comes from the injected `Clock` (`apps/api/src/common/clock.ts`); requests may pass `now` only as a test seam.
 
 ## Conversation state machine
 

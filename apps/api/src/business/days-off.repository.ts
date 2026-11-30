@@ -13,6 +13,15 @@ export const dayOffConverter = modelConverter<DayOff>((data) => ({
   reason: data['reason'] ?? '',
 }));
 
+/**
+ * Document id of a day off: `business` vs `staff_<id>` are distinct prefixes,
+ * so no staff id can collide with the business-wide closure. Deterministic, so
+ * a transaction can read "is this day off?" by id.
+ */
+export function dayOffId(date: LocalDate, staffId: string | null): string {
+  return staffId === null ? `${date}_business` : `${date}_staff_${staffId}`;
+}
+
 export abstract class DaysOffRepository {
   /** Days off (business-wide and per staff) with `from <= date <= to`, sorted by date. */
   abstract listBetween(
@@ -55,12 +64,7 @@ export class FirestoreDaysOffRepository extends DaysOffRepository {
     if (input.staffId !== null) assertId(input.staffId);
     // One document per (date, staff or whole business): adding the same day
     // off again just updates its reason instead of creating a duplicate.
-    // `business` vs `staff_<id>`: distinct prefixes, so no staff id can
-    // collide with the business-wide closure.
-    const id =
-      input.staffId === null
-        ? `${input.date}_business`
-        : `${input.date}_staff_${input.staffId}`;
+    const id = dayOffId(input.date, input.staffId);
     const dayOff: DayOff = {
       ...input,
       id,

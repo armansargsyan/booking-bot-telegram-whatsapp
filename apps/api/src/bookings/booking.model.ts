@@ -21,6 +21,11 @@ export interface Booking {
   /** The service price when booked, in the business currency. */
   priceSnapshot: number;
   reminderSentAt: Date | null;
+  /**
+   * `slotLocks` documents this booking holds while confirmed (one per slot-grid
+   * cell it covers); released when it is cancelled, completed or moved.
+   */
+  slotLockIds: string[];
   cancelledBy: 'customer' | 'owner' | null;
   createdAt: Date;
   updatedAt: Date;

@@ -22,6 +22,7 @@ export const bookingConverter = modelConverter<Booking>((data) => ({
   source: data['source'],
   priceSnapshot: data['priceSnapshot'],
   reminderSentAt: toDateOrNull(data['reminderSentAt']),
+  slotLockIds: data['slotLockIds'] ?? [],
   cancelledBy: data['cancelledBy'] ?? null,
   createdAt: toDate(data['createdAt']),
   updatedAt: toDate(data['updatedAt']),
