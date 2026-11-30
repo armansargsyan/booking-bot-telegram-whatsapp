@@ -48,6 +48,11 @@ export const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 
+  // The business the bots serve (one per deployment for now).
+  BUSINESS_ID: shaped(/^[A-Za-z0-9_-]{1,128}$/, 'a document id').default(
+    'fade-and-co',
+  ),
+
   // Firebase Admin. Credentials come from Application Default Credentials
   // (Cloud Run's service account, or GOOGLE_APPLICATION_CREDENTIALS locally);
   // the SDK reads *_EMULATOR_HOST itself when the emulators are running.

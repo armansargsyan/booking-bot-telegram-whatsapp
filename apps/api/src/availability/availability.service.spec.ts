@@ -1,141 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { LocalDate, TimeInterval, Weekday } from '@booking-bot/shared';
 import type { Booking } from '../bookings/booking.model';
-import { BookingsRepository } from '../bookings/bookings.repository';
-import type {
-  Business,
-  DayOff,
-  NewDayOff,
-  NewService,
-  NewStaff,
-  Service,
-  Staff,
-  WorkingWeek,
-} from '../business/business.models';
-import { BusinessRepository } from '../business/business.repository';
-import { DaysOffRepository } from '../business/days-off.repository';
-import { ServicesRepository } from '../business/services.repository';
-import { StaffRepository } from '../business/staff.repository';
-import {
-  emptyWeek,
-  WorkingHoursRepository,
-} from '../business/working-hours.repository';
 import { FixedClock } from '../common/clock';
 import { EntityNotFoundError, InvalidDataError } from '../common/errors';
+import {
+  FakeBookings,
+  FakeBusinesses,
+  FakeDaysOff,
+  FakeHours,
+  FakeServices,
+  FakeStaff,
+  Store,
+} from '../testing/fakes';
 import { AvailabilityService, type SlotQuery } from './availability.service';
-
-// ── In-memory fakes of the repositories ─────────────────────────────────────
-
-class Data {
-  business: Business | null = null;
-  services: Service[] = [];
-  staff: Staff[] = [];
-  hours = new Map<string, WorkingWeek>();
-  daysOff: DayOff[] = [];
-  bookings: Booking[] = [];
-}
-
-class FakeBusinesses extends BusinessRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async get() {
-    return this.d.business;
-  }
-  async save() {
-    /* unused */
-  }
-}
-class FakeServices extends ServicesRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async list() {
-    return this.d.services;
-  }
-  async get(_b: string, id: string) {
-    return this.d.services.find((s) => s.id === id) ?? null;
-  }
-  async create(_b: string, input: NewService) {
-    return { ...input, id: 'x' };
-  }
-  async update() {
-    /* unused */
-  }
-}
-class FakeStaff extends StaffRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async list() {
-    return this.d.staff;
-  }
-  async listForService(_b: string, serviceId: string) {
-    return this.d.staff.filter(
-      (s) => s.active && s.serviceIds.includes(serviceId),
-    );
-  }
-  async get(_b: string, id: string) {
-    return this.d.staff.find((s) => s.id === id) ?? null;
-  }
-  async create(_b: string, input: NewStaff) {
-    return { ...input, id: 'x' };
-  }
-  async update() {
-    /* unused */
-  }
-}
-class FakeHours extends WorkingHoursRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async getWeek(_b: string, staffId: string) {
-    return this.d.hours.get(staffId) ?? emptyWeek();
-  }
-  async setDay(
-    _b: string,
-    staffId: string,
-    weekday: Weekday,
-    intervals: TimeInterval[],
-  ) {
-    const week = this.d.hours.get(staffId) ?? emptyWeek();
-    week[weekday] = intervals;
-    this.d.hours.set(staffId, week);
-  }
-}
-class FakeDaysOff extends DaysOffRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async listBetween(_b: string, from: LocalDate, to: LocalDate) {
-    return this.d.daysOff.filter((x) => x.date >= from && x.date <= to);
-  }
-  async add(_b: string, input: NewDayOff) {
-    return { ...input, id: 'x' };
-  }
-  async remove() {
-    /* unused */
-  }
-}
-class FakeBookings extends BookingsRepository {
-  constructor(private readonly d: Data) {
-    super();
-  }
-  async get() {
-    return null;
-  }
-  async listForStaffOnDate(_b: string, staffId: string, date: LocalDate) {
-    return this.d.bookings.filter(
-      (b) => b.staffId === staffId && b.date === date,
-    );
-  }
-  async listBetween() {
-    return [];
-  }
-  async listUpcomingForCustomer() {
-    return [];
-  }
-}
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -163,7 +39,7 @@ const booking = (overrides: Partial<Booking>): Booking => ({
 });
 
 describe('AvailabilityService', () => {
-  let d: Data;
+  let d: Store;
   let service: AvailabilityService;
   const query: SlotQuery = {
     serviceId: 'cut',
@@ -173,7 +49,7 @@ describe('AvailabilityService', () => {
   };
 
   beforeEach(async () => {
-    d = new Data();
+    d = new Store();
     d.business = {
       id: 'fade-and-co',
       name: 'Fade & Co',

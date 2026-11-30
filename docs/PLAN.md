@@ -81,7 +81,9 @@ Inside the transaction it also re-reads the day-off documents (deterministic ids
 
 ## Conversation state machine
 
-State lives in `conversations/{channel_chatId}`; every inbound message is `(state, draft, input) → (newState, draft, replies)`, a pure function plus side effects (book/cancel) at the end.
+Code: `apps/api/src/conversation/` — `messaging.ts` (`MessagingAdapter`, `InboundMessage`, `OutboundMessage`), `payloads.ts`, `ConversationEngine`, `ConversationService` (what adapters call), `ConversationRepository`.
+
+State lives in `conversations/{channel_chatId}`. Each inbound message runs in two halves: a **transition** (state, draft, input → next state and draft, plus side effects: book / reschedule / cancel), then **rendering** the new step from live data (services, barbers, free dates and times, the customer's bookings). So the buttons always match current availability; a step with nothing to offer (no times left that day) falls back to the previous step with a note.
 
 ```
 idle ──"Book"──▶ chooseService ─▶ chooseStaff (or "Any") ─▶ chooseDate ─▶ chooseSlot ─▶ confirm ──yes──▶ booked → idle
@@ -91,10 +93,18 @@ idle ──"My bookings"──▶ listBookings ─▶ bookingActions ─┬─"C
                                                         └─"Reschedule"─▶ chooseDate (draft.rescheduleOf) ─▶ chooseSlot ─▶ confirm ─▶ rescheduled → idle
 ```
 
-- Button payloads carry ids (`svc:<id>`, `staff:<id|any>`, `date:YYYY-MM-DD`, `slot:<iso>`, `bk:<id>`), always re-validated server-side; a stale button (wrong state, slot gone) gets a polite "that's no longer available" plus the current menu.
-- `/start`, `/book`, `/mybookings`, `/cancel` (Telegram commands) and the main-menu buttons work from any state.
-- Conversations expire after 30 minutes of silence (back to `idle`).
-- Customers can only see and change their own bookings (matched by `channel_chatId`).
+- **Payloads** (≤ 64 bytes, Telegram's limit): `menu:book|mine`, `nav:back|home`, `svc:<id>`, `staff:<id>|*`, `date:YYYY-MM-DD`, `slot:<epochMinute>`, `bk:<id>`, `act:cancel|reschedule`, `ok:<draftKey>`, `cx:<bookingId>`. Parsed strictly and re-validated against live data and the current state; a stale, forged or out-of-place button gets "That option is no longer available." plus the current step.
+- **Commands** from any state: `/start` (main menu), `/help`, `/book`, `/mybookings`, `/cancel` (lists bookings to pick from). "« Back" goes one step up keeping earlier choices; "Main menu" starts over.
+- **Confirm**: losing the slot at the last moment (`SlotUnavailableError`/`ConflictError`) → "Sorry, that time was just taken" and fresh times for the same day.
+- **Expiry**: 30 minutes after the last message the conversation starts over at `idle` (checked on load; a Firestore TTL policy on `expiresAt`, set up with the deploy in #19, deletes old documents).
+- **Ownership**: "my bookings" lists only the chat's own upcoming confirmed bookings; booking buttons are checked against that list, and `BookingService` checks the customer id again.
+- **Free text** gets "Please use the buttons below." until the AI flow (#16).
+- **Dates** offered: up to 7 days within the horizon that have at least one free slot.
+- **One message at a time per chat**: the conversation has a `version`, and every save is a compare-and-set. Before a side effect (booking, cancelling) the engine first _claims_ the conversation (saves it back to `idle`), so a double tap on "✅ Confirm" books once: the second tap either loses the claim (dropped) or arrives after it (stale). If the booking happened but a concurrent message saved in between, the "✅ Booked" reply is still sent.
+- **Confirms are specific**: `ok:<draftKey>` confirms exactly the draft on screen (a 12-character fingerprint of service, barber, time and reschedule target), `cx:<bookingId>` cancels exactly that booking, so an old Confirm can never cancel (or the other way round). "Any barber" is `staff:*`.
+- When rescheduling, the booking's own current time is not offered.
+- Availability for the date list is loaded in one batch (`AvailabilityService.getSlotsByDate`: business, service, barbers and weeks once; days off and bookings for the whole range in one query each).
+- Unexpected errors are logged (channel and message kind only, no message text or names; long digit runs such as chat ids masked) and answered with a generic "Sorry, something went wrong". A failed send is logged, not retried.
 
 ## AI free-text booking
 

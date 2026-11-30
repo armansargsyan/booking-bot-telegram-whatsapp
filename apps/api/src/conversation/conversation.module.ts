@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common';
+import { AvailabilityModule } from '../availability/availability.module';
+import { BookingsModule } from '../bookings/bookings.module';
+import { BusinessModule } from '../business/business.module';
+import { CustomersModule } from '../customers/customers.module';
+import { ConversationEngine } from './conversation.engine';
+import {
+  ConversationRepository,
+  FirestoreConversationRepository,
+} from './conversation.repository';
+import { ConversationService } from './conversation.service';
+
+/** The channel-agnostic chat flow; adapters (Telegram, WhatsApp) use ConversationService. */
+@Module({
+  imports: [
+    AvailabilityModule,
+    BookingsModule,
+    BusinessModule,
+    CustomersModule,
+  ],
+  providers: [
+    ConversationEngine,
+    ConversationService,
+    {
+      provide: ConversationRepository,
+      useClass: FirestoreConversationRepository,
+    },
+  ],
+  exports: [ConversationService],
+})
+export class ConversationModule {}

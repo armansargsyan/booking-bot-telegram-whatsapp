@@ -4,6 +4,7 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { BusinessModule } from '../business/business.module';
 import { CommonModule } from '../common/common.module';
 import { AppConfigModule } from '../config/app-config.module';
+import { ConversationModule } from '../conversation/conversation.module';
 import { CustomersModule } from '../customers/customers.module';
 import { FirebaseModule } from '../firebase/firebase.module';
 import { HealthModule } from '../health/health.module';
@@ -17,6 +18,7 @@ import { HealthModule } from '../health/health.module';
     BookingsModule,
     AvailabilityModule,
     CustomersModule,
+    ConversationModule,
     HealthModule,
   ],
 })

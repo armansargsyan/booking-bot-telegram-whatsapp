@@ -1,0 +1,437 @@
+/**
+ * In-memory fakes of the repositories and the booking writer, for unit tests
+ * of services that sit on top of them. Firestore behaviour itself is tested
+ * against the emulator (*.firestore.spec.ts).
+ */
+import {
+  type Channel,
+  customerKey,
+  type LocalDate,
+  type TimeInterval,
+  type Weekday,
+} from '@booking-bot/shared';
+import type { AvailabilityService } from '../availability/availability.service';
+import type {
+  BookRequest,
+  CancelActor,
+  RescheduleRequest,
+} from '../availability/booking.service';
+import type { Booking } from '../bookings/booking.model';
+import { BookingsRepository } from '../bookings/bookings.repository';
+import type {
+  Business,
+  DayOff,
+  NewDayOff,
+  NewService,
+  NewStaff,
+  Service,
+  Staff,
+  WorkingWeek,
+} from '../business/business.models';
+import { BusinessRepository } from '../business/business.repository';
+import { DaysOffRepository } from '../business/days-off.repository';
+import { ServicesRepository } from '../business/services.repository';
+import { StaffRepository } from '../business/staff.repository';
+import {
+  emptyWeek,
+  WorkingHoursRepository,
+} from '../business/working-hours.repository';
+import {
+  ConflictError,
+  EntityNotFoundError,
+  InvalidDataError,
+  SlotUnavailableError,
+} from '../common/errors';
+import type { Conversation } from '../conversation/conversation.model';
+import {
+  ConversationBusyError,
+  ConversationRepository,
+  newConversation,
+} from '../conversation/conversation.repository';
+import type {
+  InboundMessage,
+  MessagingAdapter,
+  OutboundMessage,
+} from '../conversation/messaging';
+import type { ChatProfile, Customer } from '../customers/customer.model';
+import { CustomersRepository } from '../customers/customers.repository';
+
+/** Everything the fakes read and write. */
+export class Store {
+  business: Business | null = null;
+  services: Service[] = [];
+  staff: Staff[] = [];
+  hours = new Map<string, WorkingWeek>();
+  daysOff: DayOff[] = [];
+  bookings: Booking[] = [];
+  customers = new Map<string, Customer>();
+  conversations = new Map<string, Conversation>();
+  private nextId = 1;
+
+  id(prefix: string): string {
+    return `${prefix}${this.nextId++}`;
+  }
+}
+
+export class FakeBusinesses extends BusinessRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async get() {
+    return this.d.business;
+  }
+  async save(business: Business) {
+    this.d.business = business;
+  }
+}
+
+export class FakeServices extends ServicesRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async list(_b: string, { includeInactive = false } = {}) {
+    return this.d.services
+      .filter((s) => includeInactive || s.active)
+      .sort((a, b) => a.order - b.order);
+  }
+  async get(_b: string, id: string) {
+    return this.d.services.find((s) => s.id === id) ?? null;
+  }
+  async create(_b: string, input: NewService) {
+    const service = { ...input, id: this.d.id('svc') };
+    this.d.services.push(service);
+    return service;
+  }
+  async update(_b: string, id: string, patch: Partial<NewService>) {
+    const service = this.d.services.find((s) => s.id === id);
+    if (!service) throw new EntityNotFoundError('service', id);
+    Object.assign(service, patch);
+  }
+}
+
+export class FakeStaff extends StaffRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async list(_b: string, { includeInactive = false } = {}) {
+    return this.d.staff
+      .filter((s) => includeInactive || s.active)
+      .sort((a, b) => a.order - b.order);
+  }
+  async listForService(_b: string, serviceId: string) {
+    return this.d.staff
+      .filter((s) => s.active && s.serviceIds.includes(serviceId))
+      .sort((a, b) => a.order - b.order);
+  }
+  async get(_b: string, id: string) {
+    return this.d.staff.find((s) => s.id === id) ?? null;
+  }
+  async create(_b: string, input: NewStaff) {
+    const member = { ...input, id: this.d.id('st') };
+    this.d.staff.push(member);
+    return member;
+  }
+  async update(_b: string, id: string, patch: Partial<NewStaff>) {
+    const member = this.d.staff.find((s) => s.id === id);
+    if (!member) throw new EntityNotFoundError('staff', id);
+    Object.assign(member, patch);
+  }
+}
+
+export class FakeHours extends WorkingHoursRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async getWeek(_b: string, staffId: string) {
+    return this.d.hours.get(staffId) ?? emptyWeek();
+  }
+  async setDay(
+    _b: string,
+    staffId: string,
+    weekday: Weekday,
+    intervals: TimeInterval[],
+  ) {
+    const week = this.d.hours.get(staffId) ?? emptyWeek();
+    week[weekday] = intervals;
+    this.d.hours.set(staffId, week);
+  }
+}
+
+export class FakeDaysOff extends DaysOffRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async listBetween(_b: string, from: LocalDate, to: LocalDate) {
+    return this.d.daysOff.filter((x) => x.date >= from && x.date <= to);
+  }
+  async add(_b: string, input: NewDayOff) {
+    const dayOff = { ...input, id: this.d.id('off') };
+    this.d.daysOff.push(dayOff);
+    return dayOff;
+  }
+  async remove(_b: string, id: string) {
+    this.d.daysOff = this.d.daysOff.filter((x) => x.id !== id);
+  }
+}
+
+export class FakeBookings extends BookingsRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async get(_b: string, id: string) {
+    return this.d.bookings.find((b) => b.id === id) ?? null;
+  }
+  async listBetween(_b: string, from: LocalDate, to: LocalDate) {
+    return this.d.bookings.filter((b) => b.date >= from && b.date <= to);
+  }
+  async listUpcomingForCustomer(_b: string, customerId: string, now: Date) {
+    return this.d.bookings
+      .filter(
+        (b) =>
+          b.customerId === customerId &&
+          b.status === 'confirmed' &&
+          b.startAt >= now,
+      )
+      .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+  }
+}
+
+export class FakeCustomers extends CustomersRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async get(_b: string, channel: Channel, chatId: string) {
+    return this.d.customers.get(customerKey(channel, chatId)) ?? null;
+  }
+  async touch(_b: string, profile: ChatProfile, now: Date) {
+    const id = customerKey(profile.channel, profile.chatId);
+    const existing = this.d.customers.get(id);
+    const customer: Customer = {
+      id,
+      channel: profile.channel,
+      chatId: profile.chatId,
+      name: profile.name || existing?.name || 'Customer',
+      phone: profile.phone ?? existing?.phone ?? null,
+      language: profile.language ?? existing?.language ?? null,
+      createdAt: existing?.createdAt ?? now,
+      lastSeenAt: now,
+    };
+    this.d.customers.set(id, customer);
+    return customer;
+  }
+}
+
+export class FakeConversations extends ConversationRepository {
+  constructor(private readonly d: Store) {
+    super();
+  }
+  async load(_b: string, channel: Channel, chatId: string, now: Date) {
+    const stored = this.d.conversations.get(customerKey(channel, chatId));
+    return stored && stored.expiresAt > now
+      ? structuredClone(stored)
+      : newConversation(channel, chatId, now, stored?.version ?? 0);
+  }
+  /** Compare-and-set on `version`, like the Firestore one. */
+  async save(_b: string, conversation: Conversation, now: Date) {
+    const stored = this.d.conversations.get(conversation.id);
+    if ((stored?.version ?? 0) !== conversation.version) {
+      throw new ConversationBusyError();
+    }
+    const saved = {
+      ...structuredClone(conversation),
+      updatedAt: now,
+      version: conversation.version + 1,
+      expiresAt: new Date(now.getTime() + 30 * 60_000),
+    };
+    this.d.conversations.set(conversation.id, saved);
+    return saved;
+  }
+}
+
+/**
+ * Stand-in for BookingService: validates against the real AvailabilityService
+ * (over the fakes) and writes to the store, with the same ownership and
+ * "already started" rules. `loseNextRace()` makes the next write fail as if
+ * another customer got the slot first (`taken`) or under contention
+ * (`conflict`). Unlike the real one it doesn't retry "any" (no real races).
+ */
+export class FakeBookingService {
+  private nextFailure: 'taken' | 'conflict' | null = null;
+  /** Bookings made, for counting side effects in tests. */
+  calls = 0;
+
+  constructor(
+    private readonly d: Store,
+    private readonly availability: AvailabilityService,
+  ) {}
+
+  loseNextRace(kind: 'taken' | 'conflict' = 'taken'): void {
+    this.nextFailure = kind;
+  }
+
+  async book(businessId: string, request: BookRequest): Promise<Booking> {
+    this.calls++;
+    const { slot, service, business } = await this.availability.findSlotAt(
+      businessId,
+      { ...request },
+    );
+    this.maybeLose();
+    if (!slot) throw new SlotUnavailableError('not_available');
+    const now = request.now ?? new Date();
+    const booking: Booking = {
+      id: this.d.id('bk'),
+      serviceId: service.id,
+      staffId: slot.staffId,
+      customerId: request.customerId,
+      startAt: slot.startAt,
+      endAt: slot.endAt,
+      date: slot.startAt.toLocaleDateString('en-CA', {
+        timeZone: business.timezone,
+      }),
+      status: 'confirmed',
+      source: request.source,
+      priceSnapshot: service.price,
+      reminderSentAt: null,
+      slotLockIds: [],
+      cancelledBy: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.d.bookings.push(booking);
+    return booking;
+  }
+
+  async reschedule(
+    businessId: string,
+    bookingId: string,
+    request: RescheduleRequest,
+  ): Promise<Booking> {
+    this.calls++;
+    const booking = this.owned(bookingId, request.customerId, request.now);
+    const { slot, business } = await this.availability.findSlotAt(businessId, {
+      serviceId: booking.serviceId,
+      staffId: request.staffId ?? booking.staffId,
+      startAt: request.startAt,
+      now: request.now,
+      ignoreBookingId: booking.id,
+    });
+    this.maybeLose();
+    if (!slot) throw new SlotUnavailableError('not_available');
+    Object.assign(booking, {
+      staffId: slot.staffId,
+      startAt: slot.startAt,
+      endAt: slot.endAt,
+      date: slot.startAt.toLocaleDateString('en-CA', {
+        timeZone: business.timezone,
+      }),
+    });
+    return booking;
+  }
+
+  async cancel(
+    _businessId: string,
+    bookingId: string,
+    actor: CancelActor,
+    options: { now?: Date } = {},
+  ): Promise<Booking> {
+    this.calls++;
+    const booking = this.owned(
+      bookingId,
+      actor.by === 'customer' ? actor.customerId : undefined,
+      options.now,
+    );
+    this.maybeLose();
+    booking.status = 'cancelled';
+    booking.cancelledBy = actor.by;
+    return booking;
+  }
+
+  private owned(
+    bookingId: string,
+    customerId: string | undefined,
+    now = new Date(),
+  ): Booking {
+    const booking = this.d.bookings.find((b) => b.id === bookingId);
+    if (
+      !booking ||
+      (customerId !== undefined && booking.customerId !== customerId)
+    ) {
+      throw new EntityNotFoundError('booking', bookingId);
+    }
+    if (booking.status !== 'confirmed') {
+      throw new InvalidDataError(`booking is already ${booking.status}`);
+    }
+    if (customerId !== undefined && booking.startAt <= now) {
+      throw new InvalidDataError('booking has already started');
+    }
+    return booking;
+  }
+
+  private maybeLose(): void {
+    const failure = this.nextFailure;
+    this.nextFailure = null;
+    if (failure === 'taken') throw new SlotUnavailableError('taken');
+    if (failure === 'conflict') throw new ConflictError();
+  }
+}
+
+/** A chat as a test sees it: send things, read replies, press buttons by label. */
+export class FakeAdapter implements MessagingAdapter {
+  readonly sent: { chatId: string; message: OutboundMessage }[] = [];
+
+  constructor(readonly channel: Channel = 'telegram') {}
+
+  async send(chatId: string, message: OutboundMessage): Promise<void> {
+    this.sent.push({ chatId, message });
+  }
+
+  get last(): OutboundMessage {
+    const last = this.sent.at(-1);
+    if (!last) throw new Error('nothing sent yet');
+    return last.message;
+  }
+
+  labels(): string[] {
+    return (this.last.options ?? []).map((o) => o.label);
+  }
+
+  /** The payload of the button with this label (exact, or first starting with it). */
+  payload(label: string): string {
+    const options = this.last.options ?? [];
+    const option =
+      options.find((o) => o.label === label) ??
+      options.find((o) => o.label.startsWith(label));
+    if (!option) {
+      throw new Error(
+        `no button "${label}" in: ${options.map((o) => o.label).join(' | ')}`,
+      );
+    }
+    return option.id;
+  }
+}
+
+/** Inbound messages for one chat. */
+export function chat(
+  chatId: string,
+  name = 'Anna',
+  channel: Channel = 'telegram',
+) {
+  const base = {
+    channel,
+    chatId,
+    profile: { channel, chatId, name, language: 'en' },
+  };
+  return {
+    text: (text: string): InboundMessage => ({ ...base, kind: 'text', text }),
+    command: (command: string): InboundMessage => ({
+      ...base,
+      kind: 'command',
+      command,
+    }),
+    button: (payload: string): InboundMessage => ({
+      ...base,
+      kind: 'button',
+      payload,
+    }),
+  };
+}
