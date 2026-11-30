@@ -34,4 +34,13 @@ npm run emulators             # Auth :9099, Firestore :8080, emulator UI :4000; 
 npm run emulators:reset       # start from an empty emulator next time
 ```
 
+### Demo data
+
+```sh
+npx nx seed-demo api              # reset the demo barbershop in the emulator
+npx nx seed-demo api -- --confirm # the same in the real project (FIREBASE_PROJECT_ID)
+```
+
+It writes Fade & Co Barbershop (fictional): 4 services, 3 barbers with their hours and a day off, 2 fake customers and sample bookings around today (every status). It replaces everything under `businesses/fade-and-co` and nothing else, so running it again resets the demo. Without `FIRESTORE_EMULATOR_HOST` it refuses unless you pass `--confirm`; run it inside the emulator with `npx -y firebase-tools@14 emulators:exec --only firestore "npx nx seed-demo api"`, or with `npm run emulators` running and the emulator host set in `.env`.
+
 To point the api at the emulators, uncomment `FIREBASE_AUTH_EMULATOR_HOST` and `FIRESTORE_EMULATOR_HOST` in `.env`, and keep `FIREBASE_PROJECT_ID=booking-bot-demo-as` (the emulators run in single-project mode with the project from `.firebaserc`). Firestore rules deny all client access: only the api reads and writes, through the Admin SDK. Deploy rule or index changes with `firebase deploy --only firestore`.
