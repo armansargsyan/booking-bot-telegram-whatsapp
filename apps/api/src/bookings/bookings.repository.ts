@@ -39,12 +39,6 @@ export const bookingsCollection = (db: Firestore, businessId: string) =>
  */
 export abstract class BookingsRepository {
   abstract get(businessId: string, bookingId: string): Promise<Booking | null>;
-  /** One barber's bookings on a business-local date, by start (all statuses). */
-  abstract listForStaffOnDate(
-    businessId: string,
-    staffId: string,
-    date: LocalDate,
-  ): Promise<Booking[]>;
   /** All bookings with `from <= date <= to`, by date then start (admin calendar). */
   abstract listBetween(
     businessId: string,
@@ -70,20 +64,6 @@ export class FirestoreBookingsRepository extends BookingsRepository {
       .doc(assertId(bookingId))
       .get();
     return snapshot.data() ?? null;
-  }
-
-  async listForStaffOnDate(
-    businessId: string,
-    staffId: string,
-    date: LocalDate,
-  ): Promise<Booking[]> {
-    assertDate(date);
-    const result = await bookingsCollection(this.db, businessId)
-      .where('staffId', '==', assertId(staffId))
-      .where('date', '==', date)
-      .orderBy('startAt')
-      .get();
-    return result.docs.map((doc) => doc.data());
   }
 
   async listBetween(

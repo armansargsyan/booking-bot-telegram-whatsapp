@@ -203,7 +203,9 @@ describe.skipIf(!host)('BookingService (emulator)', () => {
         ).toBe(true);
       }
       expect(
-        (await reads.listForStaffOnDate(B, aram, '2026-12-01')).length,
+        (await reads.listBetween(B, '2026-12-01', '2026-12-01')).filter(
+          (b) => b.staffId === aram,
+        ).length,
       ).toBe(1);
     },
     RACE_TIMEOUT_MS,

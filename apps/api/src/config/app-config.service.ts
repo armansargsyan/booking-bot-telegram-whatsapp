@@ -45,6 +45,11 @@ export class AppConfigService {
     return this.get('PORT');
   }
 
+  /** The business document the bots serve, e.g. `fade-and-co`. */
+  get businessId(): string {
+    return this.get('BUSINESS_ID');
+  }
+
   get firebase(): FirebaseConfig {
     return { projectId: this.get('FIREBASE_PROJECT_ID') };
   }

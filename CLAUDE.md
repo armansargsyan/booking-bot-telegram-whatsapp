@@ -125,7 +125,7 @@ New code must already fit these rules:
 ## Testing
 
 - Co-locate specs (`*.spec.ts`). admin: Vitest + `TestBed` (use `provideHttpClientTesting()`, `TestBed.tick()` / `fixture.whenStable()` — no zone helpers like `fakeAsync`). api: Vitest + `@nestjs/testing`; shared: plain Vitest. In api/shared, import `describe`/`it`/`expect`/`vi` from `vitest` (no globals).
-- Mock external services (Firebase, Telegram, WhatsApp, OpenAI) — tests must not hit the network. Firestore behaviour (queries, transactions, rules) is tested in `*.firestore.spec.ts` against the emulator (skipped unless `FIRESTORE_EMULATOR_HOST` is set; `npx nx test-firestore api`). Use a fixed clock for anything time-dependent and cover Asia/Yerevan day boundaries.
+- Mock external services (Firebase, Telegram, WhatsApp, OpenAI) — tests must not hit the network. In-memory fakes of the repositories, a fake `BookingService` and a fake chat adapter live in `apps/api/src/testing/fakes.ts`; drive conversations through `FakeAdapter` + `chat()`. Firestore behaviour (queries, transactions, rules) is tested in `*.firestore.spec.ts` against the emulator (skipped unless `FIRESTORE_EMULATOR_HOST` is set; `npx nx test-firestore api`). Use a fixed clock for anything time-dependent and cover Asia/Yerevan day boundaries.
 
 ## Before finishing any task
 

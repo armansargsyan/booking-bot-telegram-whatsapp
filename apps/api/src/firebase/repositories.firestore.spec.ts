@@ -16,6 +16,10 @@ import { FirestoreServicesRepository } from '../business/services.repository';
 import { FirestoreStaffRepository } from '../business/staff.repository';
 import { FirestoreWorkingHoursRepository } from '../business/working-hours.repository';
 import { EntityNotFoundError } from '../common/errors';
+import {
+  ConversationBusyError,
+  FirestoreConversationRepository,
+} from '../conversation/conversation.repository';
 import { FirestoreCustomersRepository } from '../customers/customers.repository';
 import { paths } from './firestore-paths';
 
@@ -190,7 +194,7 @@ describe.skipIf(!host)('Firestore repositories (emulator)', () => {
     expect(await repo.listBetween(B, '2026-12-01', '2026-12-10')).toEqual([]);
   });
 
-  it('bookings: per-staff day, date range and upcoming per customer', async () => {
+  it('bookings: date range and upcoming per customer', async () => {
     const at = (iso: string) => new Date(iso);
     const base = {
       serviceId: 'cut',
@@ -249,9 +253,6 @@ describe.skipIf(!host)('Firestore repositories (emulator)', () => {
     });
 
     const repo = new FirestoreBookingsRepository(db);
-    expect(
-      (await repo.listForStaffOnDate(B, 'aram', '2026-12-01')).map((b) => b.id),
-    ).toEqual(['b1', 'b2']);
     expect(
       (await repo.listBetween(B, '2026-12-01', '2026-12-02')).map((b) => b.id),
     ).toEqual(['b1', 'b2', 'b3']);
@@ -340,5 +341,68 @@ describe.skipIf(!host)('Firestore repositories (emulator)', () => {
     );
     expect(anonymous.name).toBe('Customer');
     expect(await repo.get(B, 'telegram', '1')).toBeNull();
+  });
+
+  it('conversations: save and load per chat; expired or missing start idle', async () => {
+    const repo = new FirestoreConversationRepository(db);
+    const now = new Date('2026-11-30T05:00:00Z');
+    const fresh = await repo.load(B, 'telegram', '1001', now);
+    expect(fresh).toMatchObject({
+      id: 'telegram_1001',
+      state: 'idle',
+      draft: {},
+    });
+
+    await repo.save(
+      B,
+      {
+        ...fresh,
+        state: 'chooseDate',
+        draft: { serviceId: 'cut', staffId: 'any', date: undefined },
+      },
+      now,
+    );
+    const later = new Date(now.getTime() + 10 * 60_000);
+    expect(await repo.load(B, 'telegram', '1001', later)).toMatchObject({
+      state: 'chooseDate',
+      draft: { serviceId: 'cut', staffId: 'any' },
+      expiresAt: new Date('2026-11-30T05:30:00Z'),
+    });
+
+    const expired = new Date(now.getTime() + 31 * 60_000);
+    expect((await repo.load(B, 'telegram', '1001', expired)).state).toBe(
+      'idle',
+    );
+    // Another chat is separate.
+    expect((await repo.load(B, 'whatsapp', '1001', later)).state).toBe('idle');
+  });
+
+  it('conversations: a save from a stale version is refused (compare-and-set)', async () => {
+    const repo = new FirestoreConversationRepository(db);
+    const now = new Date('2026-11-30T05:00:00Z');
+    const loaded = await repo.load(B, 'telegram', '1001', now);
+    const first = await repo.save(
+      B,
+      { ...loaded, state: 'chooseService' },
+      now,
+    );
+    expect(first.version).toBe(loaded.version + 1);
+
+    // A second handler that loaded the same version loses.
+    await expect(
+      repo.save(B, { ...loaded, state: 'listBookings' }, now),
+    ).rejects.toThrow(ConversationBusyError);
+    expect((await repo.load(B, 'telegram', '1001', now)).state).toBe(
+      'chooseService',
+    );
+
+    // An expired conversation keeps the stored version, so the CAS still works.
+    const expired = await repo.load(
+      B,
+      'telegram',
+      '1001',
+      new Date(now.getTime() + 31 * 60_000),
+    );
+    expect(expired).toMatchObject({ state: 'idle', version: first.version });
   });
 });

@@ -101,32 +101,91 @@ export class AvailabilityService {
     return business;
   }
 
+  /**
+   * Free slots for several business-local dates at once (the date list in the
+   * chat), loading everything once: the business, service, barbers and their
+   * weeks, plus days off and bookings for the whole range in one query each.
+   */
+  async getSlotsByDate(
+    businessId: string,
+    query: Omit<SlotQuery, 'date'> & { dates: LocalDate[] },
+  ): Promise<Map<LocalDate, Slot[]>> {
+    if (query.dates.length === 0 || !query.dates.every(isLocalDate)) {
+      throw new InvalidDataError('dates must be YYYY-MM-DD');
+    }
+    const business = await this.loadBusiness(businessId);
+    return (await this.computeDates(business, query, query.dates)).slots;
+  }
+
   private async compute(
     business: Business,
     query: SlotQuery,
   ): Promise<SlotContext> {
+    const { service, slots } = await this.computeDates(business, query, [
+      query.date,
+    ]);
+    return { business, service, slots: slots.get(query.date) ?? [] };
+  }
+
+  private async computeDates(
+    business: Business,
+    query: Omit<SlotQuery, 'date'>,
+    dates: LocalDate[],
+  ): Promise<{ service: Service; slots: Map<LocalDate, Slot[]> }> {
     const businessId = business.id;
     const service = await this.services.get(businessId, query.serviceId);
     if (!service?.active) {
       throw new EntityNotFoundError('service', query.serviceId);
     }
-
     const candidates = await this.candidates(
       businessId,
       service,
       query.staffId,
     );
-    const days = await this.staffDays(business, candidates, query);
-    const slots = slotsForAny(
-      rulesOf(business),
-      {
-        date: query.date,
-        durationMin: service.durationMin,
-        now: query.now ?? this.clock.now(),
-      },
-      days,
-    );
-    return { business, service, slots };
+    const slots = new Map<LocalDate, Slot[]>(dates.map((d) => [d, []]));
+    if (candidates.length === 0) return { service, slots };
+
+    const sorted = [...dates].sort();
+    const [from, to] = [sorted[0], sorted[sorted.length - 1]];
+    const [weeks, daysOff, bookings] = await Promise.all([
+      Promise.all(
+        candidates.map((m) => this.workingHours.getWeek(businessId, m.id)),
+      ),
+      this.daysOff.listBetween(businessId, from, to),
+      this.bookings.listBetween(businessId, from, to),
+    ]);
+    const now = query.now ?? this.clock.now();
+
+    for (const date of dates) {
+      const weekday = weekdayOf(date, business.timezone);
+      const closed = daysOff.some((d) => d.date === date && d.staffId === null);
+      if (closed || !isWeekday(weekday)) continue;
+      const days: StaffDay[] = candidates.map((member, i) => ({
+        staffId: member.id,
+        order: member.order,
+        intervals: daysOff.some(
+          (d) => d.date === date && d.staffId === member.id,
+        )
+          ? []
+          : weeks[i][weekday],
+        busy: bookings.filter(
+          (b) =>
+            b.staffId === member.id &&
+            b.date === date &&
+            b.status === 'confirmed' &&
+            b.id !== query.ignoreBookingId,
+        ),
+      }));
+      slots.set(
+        date,
+        slotsForAny(
+          rulesOf(business),
+          { date, durationMin: service.durationMin, now },
+          days,
+        ),
+      );
+    }
+    return { service, slots };
   }
 
   /** Active staff who offer the service: all of them, or the one asked for. */
@@ -143,39 +202,5 @@ export class AvailabilityService {
     return member.active && member.serviceIds.includes(service.id)
       ? [member]
       : [];
-  }
-
-  private async staffDays(
-    business: Business,
-    candidates: Staff[],
-    query: SlotQuery,
-  ): Promise<StaffDay[]> {
-    if (candidates.length === 0) return [];
-    const weekday = weekdayOf(query.date, business.timezone);
-    if (!isWeekday(weekday)) return [];
-    const daysOff = await this.daysOff.listBetween(
-      business.id,
-      query.date,
-      query.date,
-    );
-    if (daysOff.some((d) => d.staffId === null)) return [];
-
-    return Promise.all(
-      candidates.map(async (member): Promise<StaffDay> => {
-        const off = daysOff.some((d) => d.staffId === member.id);
-        const [week, bookings] = await Promise.all([
-          this.workingHours.getWeek(business.id, member.id),
-          this.bookings.listForStaffOnDate(business.id, member.id, query.date),
-        ]);
-        return {
-          staffId: member.id,
-          order: member.order,
-          intervals: off ? [] : week[weekday],
-          busy: bookings.filter(
-            (b) => b.status === 'confirmed' && b.id !== query.ignoreBookingId,
-          ),
-        };
-      }),
-    );
   }
 }

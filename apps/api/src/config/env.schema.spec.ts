@@ -29,6 +29,7 @@ describe('validateEnv', () => {
       ...minimal,
       NODE_ENV: 'development',
       PORT: 3000,
+      BUSINESS_ID: 'fade-and-co',
     });
   });
 
@@ -43,6 +44,7 @@ describe('validateEnv', () => {
       GOOGLE_APPLICATION_CREDENTIALS: '/tmp/fake.json',
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+      BUSINESS_ID: 'fade-and-co',
     };
     expect(validateEnv(full)).toEqual({ ...full, PORT: 8080 });
   });
@@ -133,6 +135,12 @@ describe('validateEnv', () => {
       expect(message).toContain(`${key}: must be`);
       expect(message).not.toContain(value);
     }
+  });
+
+  it('rejects a business id that is not a document id', () => {
+    expect(errorOf({ ...minimal, BUSINESS_ID: 'a/b' })).toContain(
+      'BUSINESS_ID: must be a document id',
+    );
   });
 
   it('rejects an invalid project id, PORT and NODE_ENV', () => {
