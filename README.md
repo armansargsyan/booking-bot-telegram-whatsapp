@@ -27,14 +27,14 @@ npx nx run-many -t lint test build     # all checks
 
 ### Admin access
 
-The admin API (`/api/admin/*`) needs a Firebase ID token with the owner role. After signing in to the admin once, make yourself the owner:
+The admin signs in with Google (Firebase Auth); its web config comes from the `FIREBASE_*` web keys in `.env` at build time, and with `FIREBASE_AUTH_EMULATOR_HOST` set it signs in against the Auth emulator. The admin API (`/api/admin/*`) needs a Firebase ID token with the owner role. After signing in to the admin once (you'll see "No access"), make yourself the owner:
 
 ```sh
 npx nx grant-owner api -- you@example.com            # Auth emulator (FIREBASE_AUTH_EMULATOR_HOST set)
 npx nx grant-owner api -- you@example.com --confirm  # the real project
 ```
 
-Then sign out and in again.
+Then press "Check again" (or sign out and in again).
 
 ### Firebase
 

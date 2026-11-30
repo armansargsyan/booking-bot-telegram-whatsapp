@@ -68,3 +68,6 @@ ui-debug.log
 
 # Playwright MCP output
 .playwright-mcp/
+
+# admin Firebase web config, generated from env vars (npx nx firebase-config admin)
+apps/admin/src/environments/*.generated.ts

@@ -1,0 +1,45 @@
+<main class="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
+  <section hlmCard class="w-full max-w-sm" aria-live="polite">
+    <div hlmCardHeader>
+      @if (access() === 'error') {
+      <h1 hlmCardTitle class="text-xl" data-testid="title">
+        Couldn't check your access
+      </h1>
+      <p hlmCardDescription>
+        The admin API didn't answer. Check again in a moment.
+      </p>
+      } @else {
+      <h1 hlmCardTitle class="text-xl" data-testid="title">No access</h1>
+      <p hlmCardDescription>
+        @if (email(); as email) {
+        <span class="font-medium text-foreground">{{ email }}</span>
+        isn't } @else { This account isn't } an owner of this business. Ask the
+        owner to grant you access, then check again, or sign in with another
+        account.
+      </p>
+      }
+    </div>
+
+    <div hlmCardFooter class="flex gap-2">
+      <button
+        hlmBtn
+        type="button"
+        data-testid="check-again"
+        [disabled]="busy() || access() === 'loading'"
+        (click)="checkAgain()"
+      >
+        Check again
+      </button>
+      <button
+        hlmBtn
+        variant="outline"
+        type="button"
+        data-testid="sign-out"
+        [disabled]="busy()"
+        (click)="signOut()"
+      >
+        Sign out
+      </button>
+    </div>
+  </section>
+</main>
