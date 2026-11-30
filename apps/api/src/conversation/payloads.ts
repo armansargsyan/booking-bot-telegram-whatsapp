@@ -20,7 +20,20 @@ export type Payload =
    */
   | { type: 'confirmBooking'; draftKey: string }
   /** Confirms cancelling exactly this booking. */
-  | { type: 'confirmCancel'; bookingId: string };
+  | { type: 'confirmCancel'; bookingId: string }
+  /**
+   * A button on a reminder (docs/PLAN.md → Reminders). Unlike the others it
+   * works from any state: the reminder arrives whatever the chat was doing.
+   */
+  | { type: 'reminder'; action: ReminderAction; bookingId: string };
+
+export type ReminderAction = 'keep' | 'cancel' | 'reschedule';
+
+const REMINDER_CODES: Record<ReminderAction, string> = {
+  keep: 'k',
+  cancel: 'c',
+  reschedule: 'r',
+};
 
 /** "Any barber" in a payload: `*`, which no document id can be. */
 const ANY = '*';
@@ -54,6 +67,8 @@ export function encode(payload: Payload): string {
       return `ok:${payload.draftKey}`;
     case 'confirmCancel':
       return `cx:${payload.bookingId}`;
+    case 'reminder':
+      return `rem:${REMINDER_CODES[payload.action]}:${payload.bookingId}`;
   }
 }
 
@@ -97,6 +112,15 @@ export function parse(raw: string): Payload | null {
         : null;
     case 'bk':
       return ID.test(value) ? { type: 'booking', bookingId: value } : null;
+    case 'rem': {
+      const [code, bookingId = ''] = value.split(':', 2);
+      const action = (Object.keys(REMINDER_CODES) as ReminderAction[]).find(
+        (a) => REMINDER_CODES[a] === code,
+      );
+      return action && ID.test(bookingId) && value === `${code}:${bookingId}`
+        ? { type: 'reminder', action, bookingId }
+        : null;
+    }
     case 'act':
       return value === 'cancel' || value === 'reschedule'
         ? { type: 'action', action: value }

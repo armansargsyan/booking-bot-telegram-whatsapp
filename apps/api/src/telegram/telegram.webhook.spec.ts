@@ -260,6 +260,18 @@ describe('Telegram webhook', () => {
       body: raw ? (body as string) : JSON.stringify(body),
     });
 
+  it('an app without RemindersModule fails the reminders path closed, as JSON', async () => {
+    const response = await fetch(
+      url.replace('/api/telegram/webhook', '/api/internal/reminders/run'),
+      { method: 'POST' },
+    );
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      statusCode: 500,
+      message: 'Internal server error',
+    });
+  });
+
   it('rejects requests without the right secret before doing anything', async () => {
     for (const secret of [null, '', 'wrong', SECRET.slice(1), SECRET + 'x']) {
       expect((await post(textUpdate('/start'), secret)).status).toBe(401);

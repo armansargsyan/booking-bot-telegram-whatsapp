@@ -51,6 +51,15 @@ export abstract class BookingsRepository {
     customerId: string,
     now: Date,
   ): Promise<Booking[]>;
+  /**
+   * Confirmed bookings without a reminder yet that start in `(after, until]`,
+   * soonest first (the reminders run; index: status, reminderSentAt, startAt).
+   */
+  abstract listDueReminders(
+    businessId: string,
+    after: Date,
+    until: Date,
+  ): Promise<Booking[]>;
 }
 
 @Injectable()
@@ -91,6 +100,21 @@ export class FirestoreBookingsRepository extends BookingsRepository {
       .where('customerId', '==', assertId(customerId))
       .where('status', '==', 'confirmed')
       .where('startAt', '>=', Timestamp.fromDate(now))
+      .orderBy('startAt')
+      .get();
+    return result.docs.map((doc) => doc.data());
+  }
+
+  async listDueReminders(
+    businessId: string,
+    after: Date,
+    until: Date,
+  ): Promise<Booking[]> {
+    const result = await bookingsCollection(this.db, businessId)
+      .where('status', '==', 'confirmed')
+      .where('reminderSentAt', '==', null)
+      .where('startAt', '>', Timestamp.fromDate(after))
+      .where('startAt', '<=', Timestamp.fromDate(until))
       .orderBy('startAt')
       .get();
     return result.docs.map((doc) => doc.data());

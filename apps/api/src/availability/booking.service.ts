@@ -120,6 +120,69 @@ export class BookingService {
     return this.close(businessId, bookingId, status, null, options);
   }
 
+  /**
+   * Claims a booking's reminder before it is sent (docs/PLAN.md → Reminders):
+   * in a transaction, sets `reminderSentAt = now` if the booking is still
+   * confirmed, unreminded, starting in `(after, until]` and last booked or
+   * moved (`updatedAt`) at least `leadMin` before its start (else the
+   * customer just got a confirmation). Returns the
+   * claimed booking, or `null` if it no longer qualifies (another run got
+   * it, it was cancelled or moved). So overlapping runs and retries never
+   * send twice. Contention → ConflictError (nothing claimed).
+   */
+  async claimReminder(
+    businessId: string,
+    bookingId: string,
+    window: { after: Date; until: Date; leadMin: number },
+    options: { now?: Date } = {},
+  ): Promise<Booking | null> {
+    assertId(bookingId);
+    const now = options.now ?? this.clock.now();
+    const ref = bookingsCollection(this.db, businessId).doc(bookingId);
+    return this.transaction(
+      async (tx) => {
+        const booking = (await tx.get(ref)).data();
+        if (
+          !booking ||
+          booking.status !== 'confirmed' ||
+          booking.reminderSentAt !== null ||
+          booking.startAt <= window.after ||
+          booking.startAt > window.until ||
+          booking.updatedAt.getTime() >
+            booking.startAt.getTime() - window.leadMin * 60_000
+        ) {
+          return null;
+        }
+        tx.update(ref, { reminderSentAt: Timestamp.fromDate(now) });
+        return { ...booking, reminderSentAt: now };
+      },
+      () => new ConflictError(),
+    );
+  }
+
+  /**
+   * Undoes `claimReminder` after a failed send, so a later run can retry.
+   * Only clears the claim made at `claimedAt`: if the booking was moved
+   * (which resets the reminder) or claimed again since, it is left alone.
+   */
+  async releaseReminder(
+    businessId: string,
+    bookingId: string,
+    claimedAt: Date,
+  ): Promise<void> {
+    assertId(bookingId);
+    const ref = bookingsCollection(this.db, businessId).doc(bookingId);
+    await this.transaction(
+      async (tx) => {
+        const booking = (await tx.get(ref)).data();
+        if (booking?.reminderSentAt?.getTime() === claimedAt.getTime()) {
+          tx.update(ref, { reminderSentAt: null });
+        }
+      },
+      () => new ConflictError(),
+    );
+  }
+
   private async bookOnce(
     businessId: string,
     request: BookRequest,

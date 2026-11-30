@@ -7,6 +7,8 @@ const ALL_KEYS = [
   'FIREBASE_PROJECT_ID',
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_WEBHOOK_SECRET',
+  'SCHEDULER_AUDIENCE',
+  'SCHEDULER_SERVICE_ACCOUNT',
   'WHATSAPP_TOKEN',
   'WHATSAPP_PHONE_NUMBER_ID',
   'WHATSAPP_VERIFY_TOKEN',
@@ -20,6 +22,8 @@ const env = {
   FIREBASE_PROJECT_ID: 'demo-project',
   TELEGRAM_BOT_TOKEN: '123456:' + 'x'.repeat(35),
   TELEGRAM_WEBHOOK_SECRET: 'w'.repeat(32),
+  SCHEDULER_AUDIENCE: 'https://api.example.com/api/internal/reminders/run',
+  SCHEDULER_SERVICE_ACCOUNT: 'scheduler@demo-project.iam.gserviceaccount.com',
   WHATSAPP_TOKEN: 'fake-whatsapp-token',
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_VERIFY_TOKEN: 'v'.repeat(32),
@@ -72,6 +76,10 @@ describe('AppConfigService', () => {
       appSecret: env.WHATSAPP_APP_SECRET,
     });
     expect(config.openai).toEqual({ apiKey: env.OPENAI_API_KEY });
+    expect(config.scheduler).toEqual({
+      audience: env.SCHEDULER_AUDIENCE,
+      serviceAccount: env.SCHEDULER_SERVICE_ACCOUNT,
+    });
   });
 
   it('returns null for channels that are not configured', async () => {
@@ -84,6 +92,7 @@ describe('AppConfigService', () => {
     expect(config.telegram).toBeNull();
     expect(config.whatsapp).toBeNull();
     expect(config.openai).toBeNull();
+    expect(config.scheduler).toBeNull();
   });
 
   it('rejects invalid config when the module loads', async () => {

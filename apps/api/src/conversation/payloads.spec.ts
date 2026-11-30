@@ -17,6 +17,9 @@ describe('button payloads', () => {
       { type: 'action', action: 'reschedule' },
       { type: 'confirmBooking', draftKey: 'Ab3_x-9Qw2Er' },
       { type: 'confirmCancel', bookingId: 'Ab3xYz09QwErTy12UiOp' },
+      { type: 'reminder', action: 'keep', bookingId: 'Ab3xYz09QwErTy12UiOp' },
+      { type: 'reminder', action: 'cancel', bookingId: 'x'.repeat(40) },
+      { type: 'reminder', action: 'reschedule', bookingId: 'bk1' },
     ];
     for (const payload of payloads) {
       const raw = encode(payload);
@@ -50,6 +53,13 @@ describe('button payloads', () => {
       'menu:admin',
       'nav:sideways',
       'act:delete',
+      'rem:',
+      'rem:k',
+      'rem:k:',
+      'rem:x:bk1',
+      'rem:k:a/b',
+      'rem:k:bk1:extra',
+      'rem:keep:bk1',
       'unknown:1',
       'svc:' + 'x'.repeat(80),
     ]) {
