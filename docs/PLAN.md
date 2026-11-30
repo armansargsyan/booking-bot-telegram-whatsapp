@@ -172,13 +172,21 @@ Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the use
 
 ## Admin business setup
 
-`apps/admin/src/app/features/{services,staff,days-off}/`, lazy routes under the admin shell (nav: Bookings · Services · Staff · Days off; on phones the links sit in a second header row that scrolls sideways).
+`apps/admin/src/app/features/{services,staff,days-off}/`, lazy routes under the admin shell (nav: Bookings · Services · Staff · Days off · Stats; on phones the links sit in a second header row that scrolls sideways).
 
 - **`/services`**: all services (inactive too) in the bot's order (`order`, then name); create / edit in a dialog (name, duration, price, position, active); deactivate / reactivate from the list (`PATCH { active }`). Services are never deleted: bookings keep pointing at them.
 - **`/staff`**: barbers (inactive too) with their services; create / edit in a dialog (name, services as checkboxes, inactive ones marked, position, active); deactivate / reactivate. A barber without services is flagged (customers can't book them).
 - **`/staff/:id/hours`**: the barber's week, Monday first, in business-local time. Each weekday is its own form, saved with `PUT …/hours/:weekday` (intervals sorted before sending); the answer (the whole week) replaces the page's copy, compared by value so unsaved edits on other days survive. No intervals = not working that weekday. An unknown barber is a 404 page.
 - **`/days-off?from=YYYY-MM-DD`**: days off in a 62-day window (the api's range limit) starting today in Asia/Yerevan, paged with Earlier / Later (never before today; a past or invalid `from` means today) and bookmarkable; add (date ≥ today in Yerevan, whole shop or one barber, optional reason; adding the same day again updates its reason, as the api does), remove after a confirmation. A day off added outside the window moves the page to it.
 - **Forms** use Angular signal forms (`@angular/forms/signals`, stable in v22): errors show once a field is left or on submit, each linked to its control with `aria-describedby`. The rules mirror the zod schemas in `libs/shared/src/lib/admin.ts` (`core/api/admin-limits.ts`; its spec checks the numbers against the real schemas, since the admin can't import zod values): trimmed names 1–60, duration 5–480 min, price 0–10,000,000 AMD, position 0–1000, whole numbers, ≤ 50 services per barber, ≤ 6 intervals a day, `HH:mm`, start before end, no overlaps (touching is fine), reason ≤ 200. An ESLint rule allows only type imports from `@booking-bot/shared` outside specs. API errors are shown in the dialog / form (`core/api/api-errors.ts`): 400 with the api's validation issues named by field ("Price: …"), 404 in the words of the thing that's gone, 409 conflict, network and session errors; the lists reload after every save, failed or not.
+
+## Admin stats
+
+`apps/admin/src/app/features/stats/`, lazy `/stats?range=7|30`: the last 7 or 30 days **ending today in Asia/Yerevan** (from the `Clock`, re-read every minute and on navigation); a missing or unknown range means 7 (an unknown one is replaced in the URL). One `httpResource` on `GET /api/admin/stats?from&to` (the api computes everything; the page only lays it out) plus the staff list for barbers' names (if that fails, the stats still show with "Unknown barber").
+
+- **Totals:** bookings, visits (confirmed + done), cancellation and no-show rates (shares of all bookings, 0 when there are none) with their counts.
+- **Bookings per day:** columns stacked visits / no-shows / cancelled, one per day including zero days. **Busiest hours:** visits by business-local start hour, in clock order from the first to the last hour with a visit (gaps as zeros). **Visits by barber:** ranked bars with count and share.
+- **Charts** are plain HTML/CSS (no chart library): count gridlines (1 / 2 / 5 × 10ⁿ), the busiest value printed on its cap, a tooltip per column on hover, and a legend for the stacked chart. Each chart is one `role="img"` with a text summary, and a "Show as table" `<details>` with every value (the keyboard and screen-reader path). Series colors are theme tokens (`--chart-visits|no-show|cancelled` in `styles.css`, light and dark), checked as a set for color-vision-deficiency separation; text never uses them. While another range loads, the previous one stays on screen faded. No bookings in the range → an empty state instead of the charts; bookings but no visits → empty hours and barbers cards.
 
 ## Deployment (M4)
 

@@ -67,6 +67,12 @@ export const appRoutes: Route[] = [
             (m) => m.DaysOffPage,
           ),
       },
+      {
+        path: 'stats',
+        title: 'Stats · Fade & Co Admin',
+        loadComponent: () =>
+          import('./features/stats/stats-page').then((m) => m.StatsPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

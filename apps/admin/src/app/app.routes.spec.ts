@@ -97,6 +97,21 @@ describe('app routes', () => {
     expect(
       page.querySelector('[data-testid="account"]')?.textContent,
     ).toContain('owner@example.com');
+
+    // The lazy stats page: the last 7 days, ending today in Yerevan.
+    await harness.navigateByUrl('/stats');
+    await settle();
+    expect(router.url).toBe('/stats');
+    const stats = backend.expectOne(
+      '/api/admin/stats?from=2026-11-25&to=2026-12-01',
+    );
+    expect(stats.request.headers.get('Authorization')).toBe(
+      'Bearer fake-id-token',
+    );
+    stats.flush(null, { status: 500, statusText: 'Server Error' });
+    backend.expectOne('/api/admin/staff').flush([]);
+    await settle();
+    expect(page.querySelector('h1')?.textContent).toContain('Stats');
   });
 
   it('shows the no-access page with sign-out to a non-owner', async () => {

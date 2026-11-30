@@ -65,6 +65,7 @@ describe('AdminShell', () => {
       ['Services', '/services'],
       ['Staff', '/staff'],
       ['Days off', '/days-off'],
+      ['Stats', '/stats'],
     ]);
 
     el.querySelector<HTMLButtonElement>('[data-testid="sign-out"]')?.click();
