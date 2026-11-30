@@ -22,6 +22,7 @@ import {
   OWNER,
   STRANGER,
 } from './core/auth/testing/fake-auth-client';
+import { settle } from './core/auth/testing/settle';
 
 const ME: AdminMe = {
   uid: OWNER.uid,
@@ -32,13 +33,6 @@ const OK: HealthResponse = {
   status: 'ok',
   timestamp: new Date(0).toISOString(),
 };
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-  }
-}
 
 describe('app routes', () => {
   let fake: FakeAuthClient;

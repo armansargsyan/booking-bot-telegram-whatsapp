@@ -37,6 +37,7 @@ export class AdminSession {
   readonly access = computed<AdminAccess>(() => {
     const status = this.auth.status();
     if (status !== 'signed-in') return status;
+    if (this.auth.user()?.claimsUnknown) return 'error';
     if (!this.ownerUid()) return 'no-access';
     if (this.me.isLoading()) return 'loading';
     if (this.me.error()) {
@@ -49,7 +50,9 @@ export class AdminSession {
   /**
    * The access once it's known (for guards). Reads the current value first:
    * an observable of the signal would replay a stale one (e.g. `signed-out`
-   * right after a sign-in).
+   * right after a sign-in). The watcher lives until access settles: if a
+   * guarded navigation is superseded meanwhile, it just resolves late (the
+   * `/api/admin/me` request ends with a value or an error either way).
    */
   whenSettled(): Promise<AdminAccess> {
     const now = untracked(this.access);

@@ -18,6 +18,7 @@ import {
 } from './auth.guards';
 import { authInterceptor } from './auth.interceptor';
 import { FakeAuthClient, OWNER, STRANGER } from './testing/fake-auth-client';
+import { settle } from './testing/settle';
 
 @Component({ template: 'page' })
 class Page {}
@@ -29,13 +30,6 @@ const ME: AdminMe = {
 };
 
 /** Lets the async guards, the token lookup and the resource effects run. */
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-  }
-}
-
 describe('auth guards', () => {
   let fake: FakeAuthClient;
   let backend: HttpTestingController;
@@ -137,6 +131,15 @@ describe('auth guards', () => {
         .flush('down', { status: 502, statusText: 'Bad Gateway' });
       await done;
 
+      expect(router.url).toBe('/no-access');
+      expect(TestBed.inject(AdminSession).access()).toBe('error');
+    });
+
+    it('unreadable claims (offline) are the error state, not "no access"', async () => {
+      fake.restore({ ...OWNER, isOwner: false, claimsUnknown: true });
+      await navigate('/').done;
+
+      backend.expectNone('/api/admin/me');
       expect(router.url).toBe('/no-access');
       expect(TestBed.inject(AdminSession).access()).toBe('error');
     });

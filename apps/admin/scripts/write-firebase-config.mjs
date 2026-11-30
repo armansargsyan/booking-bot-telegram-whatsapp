@@ -26,7 +26,7 @@ const config = {
   appId: env('FIREBASE_APP_ID'),
   // Set (host:port, e.g. 127.0.0.1:9099) to sign in against the Auth emulator.
   // The api reads the same variable, so both sides agree on where tokens come
-  // from. Never set it for a deployed build.
+  // from. Production builds ignore it at runtime (emulatorOnlyInDevMode).
   authEmulatorHost: env('FIREBASE_AUTH_EMULATOR_HOST'),
 };
 

@@ -1,9 +1,39 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, InjectionToken, isDevMode } from '@angular/core';
 import type { Auth, User } from 'firebase/auth';
 import { AUTH_NOT_CONFIGURED, AuthClient, type AuthUser } from './auth-client';
-import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebase-config';
+import {
+  FIREBASE_CONFIG,
+  type FirebaseWebConfig,
+  isFirebaseConfigured,
+} from './firebase-config';
 
 type AuthSdk = typeof import('firebase/auth');
+type AppSdk = typeof import('firebase/app');
+type LoadedSdk = { auth: Auth; sdk: AuthSdk };
+
+/** The Firebase SDK modules the client uses. */
+export interface FirebaseSdk {
+  app: Pick<AppSdk, 'initializeApp'>;
+  auth: AuthSdk;
+}
+
+/**
+ * Loads the SDK with dynamic imports (a lazy chunk, out of the initial
+ * bundle). A token so specs can hand the client a fake SDK.
+ */
+export const FIREBASE_SDK = new InjectionToken<() => Promise<FirebaseSdk>>(
+  'FIREBASE_SDK',
+  {
+    providedIn: 'root',
+    factory: () => async () => {
+      const [app, auth] = await Promise.all([
+        import('firebase/app'),
+        import('firebase/auth'),
+      ]);
+      return { app, auth };
+    },
+  },
+);
 
 /** Firebase Auth accepts any api key in the emulator, but needs one. */
 const EMULATOR_API_KEY = 'emulator-api-key';
@@ -15,9 +45,12 @@ const EMULATOR_API_KEY = 'emulator-api-key';
  */
 @Injectable()
 export class FirebaseAuthClient extends AuthClient {
-  private readonly config = inject(FIREBASE_CONFIG);
+  private readonly loadSdk = inject(FIREBASE_SDK);
+  private readonly config = emulatorOnlyInDevMode(inject(FIREBASE_CONFIG));
   readonly configured = isFirebaseConfigured(this.config);
-  private loaded?: Promise<{ auth: Auth; sdk: AuthSdk }>;
+  private loaded?: Promise<LoadedSdk>;
+  /** Listeners whose SDK load failed, attached on the next successful load. */
+  private onNextLoad: ((loaded: LoadedSdk) => void)[] = [];
 
   onUserChanged(listener: (user: AuthUser | null) => void): () => void {
     if (!this.configured) {
@@ -27,21 +60,22 @@ export class FirebaseAuthClient extends AuthClient {
     let active = true;
     let latest = 0;
     let unsubscribe: (() => void) | undefined;
-    this.load().then(
-      ({ auth, sdk }) => {
-        if (!active) return;
-        unsubscribe = sdk.onIdTokenChanged(auth, (user) => {
-          // Reading the claims is async: deliver only the newest change.
-          const seq = ++latest;
-          void this.toAuthUser(sdk, user).then((mapped) => {
-            if (active && seq === latest) listener(mapped);
-          });
+    const attach = ({ auth, sdk }: LoadedSdk) => {
+      if (!active) return;
+      unsubscribe = sdk.onIdTokenChanged(auth, (user) => {
+        // Reading the claims is async: deliver only the newest change.
+        const seq = ++latest;
+        void this.toAuthUser(sdk, user).then((mapped) => {
+          if (active && seq === latest) listener(mapped);
         });
-      },
-      () => {
-        if (active) listener(null);
-      },
-    );
+      });
+    };
+    this.load().then(attach, () => {
+      if (!active) return;
+      listener(null);
+      // Listen as soon as a later load (e.g. the sign-in button) succeeds.
+      this.onNextLoad.push(attach);
+    });
     return () => {
       active = false;
       unsubscribe?.();
@@ -74,12 +108,12 @@ export class FirebaseAuthClient extends AuthClient {
     return auth.currentUser ? auth.currentUser.getIdToken(forceRefresh) : null;
   }
 
-  private load(): Promise<{ auth: Auth; sdk: AuthSdk }> {
+  private load(): Promise<LoadedSdk> {
     this.loaded ??= (async () => {
-      const [{ initializeApp }, sdk] = await Promise.all([
-        import('firebase/app'),
-        import('firebase/auth'),
-      ]);
+      const {
+        app: { initializeApp },
+        auth: sdk,
+      } = await this.loadSdk();
       const { apiKey, authDomain, projectId, appId, authEmulatorHost } =
         this.config;
       const app = initializeApp({
@@ -100,8 +134,14 @@ export class FirebaseAuthClient extends AuthClient {
           disableWarnings: true,
         });
       }
-      return { auth, sdk };
-    })();
+      const loaded = { auth, sdk };
+      for (const attach of this.onNextLoad.splice(0)) attach(loaded);
+      return loaded;
+    })().catch((error: unknown) => {
+      // A failed chunk load (network blip) must not stick until a reload.
+      this.loaded = undefined;
+      throw error;
+    });
     return this.loaded;
   }
 
@@ -110,19 +150,34 @@ export class FirebaseAuthClient extends AuthClient {
     user: User | null,
   ): Promise<AuthUser | null> {
     if (!user) return null;
-    let isOwner = false;
-    try {
-      const { claims } = await sdk.getIdTokenResult(user);
-      isOwner =
-        claims['role'] === 'owner' && typeof claims['businessId'] === 'string';
-    } catch {
-      // Token unreadable (e.g. offline): treat as no access until a retry.
-    }
-    return {
+    const base = {
       uid: user.uid,
       email: user.email,
       displayName: user.displayName,
-      isOwner,
     };
+    try {
+      const { claims } = await sdk.getIdTokenResult(user);
+      return {
+        ...base,
+        isOwner:
+          claims['role'] === 'owner' &&
+          typeof claims['businessId'] === 'string',
+      };
+    } catch {
+      // Token unreadable (e.g. offline): access unknown, not denied.
+      return { ...base, isOwner: false, claimsUnknown: true };
+    }
   }
+}
+
+/**
+ * A production build never talks to the Auth emulator, even if
+ * FIREBASE_AUTH_EMULATOR_HOST was left in `.env` when it was built: the host
+ * is dropped (and without real keys sign-in reports "not configured").
+ */
+export function emulatorOnlyInDevMode(
+  config: FirebaseWebConfig,
+  devMode = isDevMode(),
+): FirebaseWebConfig {
+  return devMode ? config : { ...config, authEmulatorHost: '' };
 }

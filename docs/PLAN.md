@@ -149,7 +149,7 @@ When a text message isn't a command or button:
 | GET / POST / DELETE | `/api/admin/days-off[/:id]`             | days off in a range; add (business-wide or one barber); remove                                                                         |
 | GET                 | `/api/admin/stats?from&to`              | totals, cancellation and no-show rates (of all bookings), per day; busiest local hours and per barber count visits (confirmed or done) |
 
-Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the user signs out and in again; the business must exist, and moving an owner to another business needs `--confirm`). Errors: 401 without a valid token, 403 without the owner claims, 400 validation, 404 unknown (including a business that doesn't exist), 409 slot or contention conflicts, 503 when the token can't be checked (Firebase unreachable). Emulator hosts are refused in production: with them the Admin SDK would accept unsigned tokens.
+Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the user presses "Check again" on the no-access page, or signs out and in again; the business must exist, and moving an owner to another business needs `--confirm`). Errors: 401 without a valid token, 403 without the owner claims, 400 validation, 404 unknown (including a business that doesn't exist), 409 slot or contention conflicts, 503 when the token can't be checked (Firebase unreachable). Emulator hosts are refused in production: with them the Admin SDK would accept unsigned tokens.
 
 ## Admin app auth
 

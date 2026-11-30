@@ -51,9 +51,13 @@ export class AuthService {
     return user;
   }
 
+  /** Clears the local session even if Firebase's sign-out call fails. */
   async signOut(): Promise<void> {
-    await this.client.signOut();
-    this.state.set(null);
+    try {
+      await this.client.signOut();
+    } finally {
+      this.state.set(null);
+    }
   }
 
   idToken(): Promise<string | null> {

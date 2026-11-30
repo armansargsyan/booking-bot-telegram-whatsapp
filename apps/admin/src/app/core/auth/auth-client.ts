@@ -8,6 +8,8 @@ export interface AuthUser {
    * A hint for the UI only: the api checks the claims on every request.
    */
   isOwner: boolean;
+  /** The claims couldn't be read (e.g. offline): access is unknown, not denied. */
+  claimsUnknown?: boolean;
 }
 
 /** Thrown by `signInWithGoogle` when the Firebase web config is missing. */

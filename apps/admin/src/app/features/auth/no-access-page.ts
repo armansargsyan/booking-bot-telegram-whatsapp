@@ -41,6 +41,8 @@ export class NoAccessPage {
     this.busy.set(true);
     try {
       await this.session.recheck();
+    } catch {
+      // Still offline or the api is down: the error state stays on screen.
     } finally {
       this.busy.set(false);
     }

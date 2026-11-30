@@ -14,6 +14,7 @@ import {
   STRANGER,
 } from '../../core/auth/testing/fake-auth-client';
 import { NoAccessPage } from './no-access-page';
+import { settle } from '../../core/auth/testing/settle';
 
 const ME: AdminMe = {
   uid: STRANGER.uid,
@@ -22,13 +23,6 @@ const ME: AdminMe = {
 };
 
 /** Lets the token lookup, the resource and the effects run. */
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-  }
-}
-
 describe('NoAccessPage', () => {
   let fake: FakeAuthClient;
   let backend: HttpTestingController;
@@ -126,5 +120,20 @@ describe('NoAccessPage', () => {
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('a failing "Check again" (offline) keeps the error state, no unhandled error', async () => {
+    fake.restore({ ...OWNER, isOwner: false, claimsUnknown: true });
+    vi.spyOn(fake, 'getIdToken').mockRejectedValue(new Error('offline'));
+    const { fixture, byId, text } = await render();
+    expect(text('title')).toBe("Couldn't check your access");
+
+    byId('check-again')?.click();
+    await settle();
+    await fixture.whenStable();
+
+    expect(text('title')).toBe("Couldn't check your access");
+    expect(byId('check-again')?.disabled).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
