@@ -27,6 +27,27 @@ export default [
     },
   },
   {
+    // A value import of the shared barrel pulls zod into the bundle; specs
+    // may use the schemas (they aren't bundled).
+    files: ['**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@booking-bot/shared',
+              message:
+                'Import only types from @booking-bot/shared in the admin (use `import type`).',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

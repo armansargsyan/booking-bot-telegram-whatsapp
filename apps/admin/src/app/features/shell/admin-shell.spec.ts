@@ -54,9 +54,18 @@ describe('AdminShell', () => {
       el.querySelector('[data-testid="account"]')?.textContent?.trim(),
     ).toBe('owner@example.com');
     expect(el.querySelector('router-outlet')).not.toBeNull();
+    const nav = el.querySelector('nav[aria-label="Admin sections"]');
     expect(
-      el.querySelector('[data-testid="nav-bookings"]')?.getAttribute('href'),
-    ).toBe('/bookings');
+      Array.from(nav?.querySelectorAll('a') ?? []).map((a) => [
+        a.textContent?.trim(),
+        a.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Bookings', '/bookings'],
+      ['Services', '/services'],
+      ['Staff', '/staff'],
+      ['Days off', '/days-off'],
+    ]);
 
     el.querySelector<HTMLButtonElement>('[data-testid="sign-out"]')?.click();
     await fixture.whenStable();

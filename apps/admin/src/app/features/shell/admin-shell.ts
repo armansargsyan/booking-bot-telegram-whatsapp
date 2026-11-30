@@ -33,6 +33,14 @@ export class AdminShell {
   });
   protected readonly signingOut = signal(false);
 
+  /** The admin sections, in the header (a second row on phones). */
+  protected readonly links = [
+    { id: 'bookings', path: '/bookings', label: 'Bookings' },
+    { id: 'services', path: '/services', label: 'Services' },
+    { id: 'staff', path: '/staff', label: 'Staff' },
+    { id: 'days-off', path: '/days-off', label: 'Days off' },
+  ] as const;
+
   constructor() {
     // Guards only run on navigation: if the session ends here (signed out in
     // another tab, token revoked) or the owner role goes, leave the admin area.

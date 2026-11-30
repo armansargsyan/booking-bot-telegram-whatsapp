@@ -170,6 +170,16 @@ Owners are made with `npx nx grant-owner api -- <email>` (custom claims; the use
 - **Status colors** are theme tokens (`--status-confirmed|done|no-show|cancelled` in `styles.css`, light and dark, exposed to Tailwind as `*-status-*`).
 - The admin imports only types from `@booking-bot/shared` here: a value import of the barrel pulls zod (`admin.ts`) into the bundle.
 
+## Admin business setup
+
+`apps/admin/src/app/features/{services,staff,days-off}/`, lazy routes under the admin shell (nav: Bookings · Services · Staff · Days off; on phones the links sit in a second header row that scrolls sideways).
+
+- **`/services`**: all services (inactive too) in the bot's order (`order`, then name); create / edit in a dialog (name, duration, price, position, active); deactivate / reactivate from the list (`PATCH { active }`). Services are never deleted: bookings keep pointing at them.
+- **`/staff`**: barbers (inactive too) with their services; create / edit in a dialog (name, services as checkboxes, inactive ones marked, position, active); deactivate / reactivate. A barber without services is flagged (customers can't book them).
+- **`/staff/:id/hours`**: the barber's week, Monday first, in business-local time. Each weekday is its own form, saved with `PUT …/hours/:weekday` (intervals sorted before sending); the answer (the whole week) replaces the page's copy, compared by value so unsaved edits on other days survive. No intervals = not working that weekday. An unknown barber is a 404 page.
+- **`/days-off?from=YYYY-MM-DD`**: days off in a 62-day window (the api's range limit) starting today in Asia/Yerevan, paged with Earlier / Later (never before today; a past or invalid `from` means today) and bookmarkable; add (date ≥ today in Yerevan, whole shop or one barber, optional reason; adding the same day again updates its reason, as the api does), remove after a confirmation. A day off added outside the window moves the page to it.
+- **Forms** use Angular signal forms (`@angular/forms/signals`, stable in v22): errors show once a field is left or on submit, each linked to its control with `aria-describedby`. The rules mirror the zod schemas in `libs/shared/src/lib/admin.ts` (`core/api/admin-limits.ts`; its spec checks the numbers against the real schemas, since the admin can't import zod values): trimmed names 1–60, duration 5–480 min, price 0–10,000,000 AMD, position 0–1000, whole numbers, ≤ 50 services per barber, ≤ 6 intervals a day, `HH:mm`, start before end, no overlaps (touching is fine), reason ≤ 200. An ESLint rule allows only type imports from `@booking-bot/shared` outside specs. API errors are shown in the dialog / form (`core/api/api-errors.ts`): 400 with the api's validation issues named by field ("Price: …"), 404 in the words of the thing that's gone, 409 conflict, network and session errors; the lists reload after every save, failed or not.
+
 ## Deployment (M4)
 
 api → Cloud Run (container from `apps/api/Dockerfile`), admin → Firebase Hosting (rewrites `/api/**` to Cloud Run), Telegram webhook → `https://<host>/api/telegram/webhook`, Cloud Scheduler job → reminders endpoint, GitHub Actions deploys main after CI.

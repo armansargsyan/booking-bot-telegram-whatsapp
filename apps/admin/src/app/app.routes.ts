@@ -37,6 +37,36 @@ export const appRoutes: Route[] = [
             (m) => m.BookingsPage,
           ),
       },
+      {
+        path: 'services',
+        title: 'Services · Fade & Co Admin',
+        loadComponent: () =>
+          import('./features/services/services-page').then(
+            (m) => m.ServicesPage,
+          ),
+      },
+      {
+        path: 'staff',
+        title: 'Staff · Fade & Co Admin',
+        loadComponent: () =>
+          import('./features/staff/staff-page').then((m) => m.StaffPage),
+      },
+      {
+        path: 'staff/:id/hours',
+        title: 'Working hours · Fade & Co Admin',
+        loadComponent: () =>
+          import('./features/staff/working-hours-page').then(
+            (m) => m.WorkingHoursPage,
+          ),
+      },
+      {
+        path: 'days-off',
+        title: 'Days off · Fade & Co Admin',
+        loadComponent: () =>
+          import('./features/days-off/days-off-page').then(
+            (m) => m.DaysOffPage,
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
