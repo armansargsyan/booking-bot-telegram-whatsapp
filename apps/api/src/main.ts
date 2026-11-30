@@ -7,6 +7,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
+  // SIGTERM (Cloud Run) runs onApplicationShutdown, e.g. closing Firestore.
+  app.enableShutdownHooks();
   const port = app.get(AppConfigService).port;
   await app.listen(port);
   // Set when Nx waits for this server to be ready

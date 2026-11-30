@@ -71,6 +71,16 @@
       "metadata": {
         "description": "Type-checks the specs (Vitest runs them through SWC, which doesn't type-check)."
       }
+    },
+    "test-firestore": {
+      "executor": "nx:run-commands",
+      "metadata": {
+        "description": "Runs the *.firestore.spec.ts specs (repositories, rules) against the Firestore emulator. Needs Java 21+."
+      },
+      "options": {
+        "command": "npx -y firebase-tools@14 emulators:exec --only firestore --project demo-booking-bot-test \"npx vitest run --config apps/api/vitest.config.mts firestore.spec --no-file-parallelism\"",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }
