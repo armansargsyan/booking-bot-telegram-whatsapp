@@ -284,6 +284,13 @@ gh workflow run deploy.yml --repo "$REPO_SLUG" --ref main
 
 Then **Meta app → WhatsApp → Configuration → Webhook**: callback URL `$API_URL/api/whatsapp/webhook`. For the verify token, copy it to the clipboard without printing it (`gcloud secrets versions access latest --secret whatsapp-verify-token --project "$PROJECT" | pbcopy`), paste it, then clear the clipboard. **Verify and save**, then subscribe to the **`messages`** field.
 
+Then **subscribe the app to the WhatsApp Business Account** (its ID is on WhatsApp → API Setup). Without this, Meta sends dashboard test events but no real messages:
+
+```sh
+WABA_ID='<WhatsApp Business Account ID>'
+node --env-file=.env -e "fetch('https://graph.facebook.com/v21.0/$WABA_ID/subscribed_apps',{method:'POST',headers:{Authorization:'Bearer '+process.env.WHATSAPP_TOKEN}}).then(r=>r.json()).then(console.log)"   # { success: true }
+```
+
 ## 13. OpenAI (free-text booking)
 
 1. platform.openai.com → a dedicated project for this bot → **Limits**: set a monthly budget (e.g. $5) as the hard cap. The bot's own brake is a daily limit per customer: `AI_DAILY_LIMIT` typed messages a day (Asia/Yerevan) reach the model, default 15, counted in Firestore (`aiUsage`, TTL policy on `expiresAt` from step 9) so it holds across instances and deploys (PLAN.md → AI). At about $0.002 per typed message with `gpt-5.4-mini`, that is at most ≈ $0.03 per customer a day. Create the API key in that project.
