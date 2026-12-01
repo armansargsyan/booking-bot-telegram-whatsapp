@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · Fade &amp; Co Booking Bot (demo)</title>
+    <meta
+      name="description"
+      content="Privacy policy of the Fade & Co booking bot, a portfolio demo for a fictional barbershop."
+    />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fg: #18181b;
+        --muted: #52525b;
+        --bg: #ffffff;
+        --line: #e4e4e7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fg: #fafafa;
+          --muted: #a1a1aa;
+          --bg: #09090b;
+          --line: #27272a;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.6 -apple-system,
+          'Segoe UI',
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 3rem 1.25rem 4rem;
+      }
+      h1 {
+        font-size: 1.75rem;
+        line-height: 1.25;
+        margin: 0 0 0.25rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p,
+      li {
+        color: var(--fg);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .note {
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+      }
+      a {
+        color: inherit;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy policy</h1>
+      <p class="muted">
+        Fade &amp; Co Booking Bot · last updated 1 December 2026
+      </p>
+
+      <p class="note">
+        This is a <strong>portfolio demo</strong>. Fade &amp; Co Barbershop is
+        <strong>fictional</strong>: nobody will cut your hair, and bookings made
+        with the bot are only test data. Please don't send it sensitive
+        information.
+      </p>
+
+      <h2>Who runs it</h2>
+      <p>
+        The demo is built and run by the author of the open-source project
+        <a href="https://github.com/armansargsyan/booking-bot-telegram-whatsapp"
+          >booking-bot-telegram-whatsapp</a
+        >
+        on GitHub, to show how a chat booking bot works.
+      </p>
+
+      <h2>What the bot stores</h2>
+      <p>When you write to the bot on Telegram or WhatsApp, it stores:</p>
+      <ul>
+        <li>
+          <strong>Your chat identity:</strong> the channel (Telegram or
+          WhatsApp), your chat id, the name your chat app shows, your language
+          if the app reports it, and on WhatsApp your phone number (WhatsApp
+          uses it as the chat id). It also records when you first and last
+          wrote.
+        </li>
+        <li>
+          <strong>Your bookings:</strong> service, barber, time, status and when
+          they were made or changed.
+        </li>
+        <li>
+          <strong>Where you are in the conversation:</strong> the current step
+          of a booking, which expires after 30 minutes of inactivity.
+        </li>
+        <li>
+          <strong>Technical records:</strong> ids of the messages already
+          handled (so a repeated delivery isn't handled twice, kept up to 8
+          days), the menu pages shown on WhatsApp (24 hours) and a daily count
+          of typed requests per person (3 days).
+        </li>
+      </ul>
+      <p>
+        It doesn't read your contacts, location, photos or anything outside the
+        chat with the bot. Photos and voice messages you send aren't stored or
+        processed.
+      </p>
+
+      <h2>What it's used for</h2>
+      <ul>
+        <li>To show free times and make, move or cancel your bookings.</li>
+        <li>To send a reminder about 2 hours before a booking.</li>
+        <li>
+          To show bookings to the demo's admin panel (signed in with Google;
+          only the owner account has access).
+        </li>
+      </ul>
+      <p>No advertising, no profiling, and no selling or sharing of data.</p>
+
+      <h2>Typed messages and AI</h2>
+      <p>
+        If you type a request (for example "haircut tomorrow after 6") instead
+        of pressing buttons, that text is sent to
+        <a href="https://openai.com/enterprise-privacy">OpenAI's API</a> only to
+        work out what you want to book, with storage of the response turned off.
+        The list of services and barbers is sent with it; other customers' data
+        never is. Button presses aren't sent to OpenAI.
+      </p>
+
+      <h2>Admin panel sign-in</h2>
+      <p>
+        The admin panel is for the demo's owner only. If you sign in to it with
+        Google anyway, Firebase Authentication keeps a user record with your
+        Google email address, name, profile photo link and sign-in times. You
+        won't get access to any data, and the record is deleted on request (see
+        below).
+      </p>
+
+      <h2>Where the data is and who processes it</h2>
+      <ul>
+        <li>
+          <strong>Google Cloud / Firebase</strong> (Firestore database and
+          servers in the EU, <code>europe-west1</code>): stores and processes
+          the data above.
+        </li>
+        <li>
+          <strong>Telegram</strong> and <strong>Meta (WhatsApp)</strong>: carry
+          the messages between you and the bot, under their own privacy
+          policies.
+        </li>
+        <li>
+          <strong>OpenAI</strong>: typed requests, as described above. OpenAI
+          processes them in the United States.
+        </li>
+      </ul>
+
+      <h2>How long it's kept</h2>
+      <p>
+        Conversation state and technical records expire after the periods above
+        and are then deleted automatically, usually within a day. Customer and
+        booking records stay until the demo data is reset, which removes all of
+        them. The reset is done by hand, not on a schedule.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        You can stop using the bot at any time and cancel your bookings in the
+        chat. To have your data deleted sooner (bot or admin sign-in), email
+        <a href="mailto:armansargsyan9991+bookingbot@gmail.com"
+          >armansargsyan9991+bookingbot@gmail.com</a
+        >
+        saying which channel you used, the name your chat app shows and roughly
+        when you last wrote (on WhatsApp, your number is enough; for the admin
+        panel, your Google email). Your data will be deleted and you'll get a
+        reply.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If this policy changes, the new version is published on this page with a
+        new date.
+      </p>
+    </main>
+  </body>
+</html>

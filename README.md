@@ -20,6 +20,8 @@ Telegram: **[t.me/FadeAndCoBot](https://t.me/FadeAndCoBot)** (or scan the code).
 
 The admin panel is for the business owner only (Google sign-in plus an owner role), so it isn't public; the screenshots below are from the real app running against the Firebase emulators. Besides the seeded demo (below), they show about 500 extra generated bookings for fictional "(demo)" customers over the last 30 days and the coming week, written to the emulator only for the screenshots, so the calendar and stats look like a busy month.
 
+Privacy policy of the demo: [booking-bot-demo-as.web.app/privacy.html](https://booking-bot-demo-as.web.app/privacy.html).
+
 ## Screenshots
 
 | Bookings calendar (week)                                                  | Bookings calendar (dark)                                                             |
