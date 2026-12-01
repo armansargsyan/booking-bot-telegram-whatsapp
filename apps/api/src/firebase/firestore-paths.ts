@@ -31,4 +31,5 @@ export const paths = {
   processedUpdates: (businessId: string) => `${b(businessId)}/processedUpdates`,
   conversations: (businessId: string) => `${b(businessId)}/conversations`,
   whatsappMenus: (businessId: string) => `${b(businessId)}/whatsappMenus`,
+  aiUsage: (businessId: string) => `${b(businessId)}/aiUsage`,
 } as const;

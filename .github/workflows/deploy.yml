@@ -68,6 +68,7 @@ jobs:
           FIREBASE_WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
           FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
           FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
         run: |
           missing=()
           for name in PROJECT_ID DEPLOY_SA RUNTIME_SA SCHEDULER_AUDIENCE \
@@ -77,6 +78,12 @@ jobs:
           done
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Repository variables missing (docs/DEPLOY.md): ${missing[*]}"
+            exit 1
+          fi
+          # Optional; the api refuses to start with anything else.
+          if [ -n "$AI_DAILY_LIMIT" ] && ! { [[ "$AI_DAILY_LIMIT" =~ ^[0-9]{1,4}$ ]] &&
+            [ "$((10#$AI_DAILY_LIMIT))" -ge 1 ] && [ "$((10#$AI_DAILY_LIMIT))" -le 1000 ]; }; then
+            echo "::error::AI_DAILY_LIMIT must be a whole number from 1 to 1000 (docs/DEPLOY.md step 13)"
             exit 1
           fi
 
@@ -234,6 +241,7 @@ jobs:
           WHATSAPP_TEMPLATE_LANG: ${{ vars.WHATSAPP_TEMPLATE_LANG }}
           OPENAI_ENABLED: ${{ vars.OPENAI_ENABLED }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
         run: |
           # Non-secret configuration ('|' separates, so values may hold commas).
           envs="NODE_ENV=production|FIREBASE_PROJECT_ID=$PROJECT_ID"
@@ -254,6 +262,7 @@ jobs:
           if [ "$OPENAI_ENABLED" = "true" ]; then
             secrets+=",OPENAI_API_KEY=openai-api-key:latest"
             [ -n "$OPENAI_MODEL" ] && envs+="|OPENAI_MODEL=$OPENAI_MODEL"
+            [ -n "$AI_DAILY_LIMIT" ] && envs+="|AI_DAILY_LIMIT=$AI_DAILY_LIMIT"
           fi
           # Public ingress on purpose: Telegram, Meta, Cloud Scheduler and
           # Hosting call it; the app authenticates every route itself.

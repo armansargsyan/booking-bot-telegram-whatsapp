@@ -6,7 +6,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INTENT_TIMEOUT_MS } from '../ai/read-intent';
 import { FixedClock } from '../common/clock';
-import { FREE_TEXT_LIMIT, FREE_TEXT_WINDOW_MS } from './free-text-limiter';
+import { DEFAULT_AI_DAILY_LIMIT } from '../config/env.schema';
 import {
   chatHarness,
   demoStore,
@@ -14,6 +14,7 @@ import {
 } from '../testing/chat-harness';
 import { chat, ScriptedIntentExtractor, type Store } from '../testing/fakes';
 import {
+  DAILY_LIMIT,
   describeWindow,
   inWindow,
   matchByName,
@@ -53,8 +54,9 @@ describe('free-text booking', () => {
     clock = new FixedClock(NOW);
     extractor = new ScriptedIntentExtractor(null);
     bot = chatHarness(d, clock, extractor);
-    // Failures are logged by reason; keep the test output quiet.
+    // Failures and the daily limit are logged; keep the test output quiet.
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -348,11 +350,14 @@ describe('free-text booking', () => {
         'Book an appointment',
         'My bookings',
       ]);
+      // Nothing is counted when there is no model to call.
+      expect(plain.usage.calls).toBe(0);
     });
 
     it('a message that is only whitespace: the buttons, and no model call', async () => {
       await say(' \u200b ', book({ service: 'Haircut' }));
       expect(extractor.calls).toHaveLength(0);
+      expect(bot.usage.calls).toBe(0);
       expect(bot.adapter.last.text).toMatch(new RegExp(`^${USE_BUTTONS}`));
     });
   });
@@ -465,20 +470,79 @@ describe('free-text booking', () => {
     });
   });
 
-  it(`stops calling the model after ${FREE_TEXT_LIMIT} messages an hour per chat`, async () => {
-    for (let i = 0; i < FREE_TEXT_LIMIT; i++) {
-      await say('hi', { intent: 'other' });
-    }
-    await say('hi', { intent: 'other' });
-    expect(extractor.calls).toHaveLength(FREE_TEXT_LIMIT);
-    expect(bot.adapter.last.text).toMatch(/^You've sent a lot of messages/);
+  describe('daily limit per customer', () => {
+    const LIMIT = DEFAULT_AI_DAILY_LIMIT;
+    const annaToday = (day: string) =>
+      bot.usage.counts.get(`fade-and-co/telegram_9000000000001_${day}`);
+    const sayMany = async (n: number, who = anna) => {
+      for (let i = 0; i < n; i++) await say('hi', { intent: 'other' }, who);
+    };
 
-    // Another chat is not affected, and the limit resets after the window.
-    await say('hi', { intent: 'other' }, newcomer);
-    expect(extractor.calls).toHaveLength(FREE_TEXT_LIMIT + 1);
-    clock.set(new Date(NOW.getTime() + FREE_TEXT_WINDOW_MS + 1));
-    await say('hi', { intent: 'other' });
-    expect(extractor.calls).toHaveLength(FREE_TEXT_LIMIT + 2);
+    it('counts each model call for the business-local day', async () => {
+      await sayMany(2);
+      expect(extractor.calls).toHaveLength(2);
+      expect(annaToday('2026-11-30')).toBe(2);
+      expect(bot.adapter.last.text).toMatch(/^I can book, reschedule/);
+    });
+
+    it(`past ${LIMIT} a day: no model call, a note and the current step`, async () => {
+      await sayMany(LIMIT);
+      expect(extractor.calls).toHaveLength(LIMIT);
+
+      // Mid-flow, the step stays on screen with its buttons.
+      await bot.send(anna.command('book'));
+      await bot.send(anna.button(bot.adapter.payload('Haircut')));
+      await say('with aram friday', book({ staff: 'Aram' }));
+      expect(extractor.calls).toHaveLength(LIMIT);
+      expect(state()).toBe('chooseStaff');
+      expect(bot.adapter.last.text).toMatch(new RegExp(`^${DAILY_LIMIT}`));
+      expect(bot.adapter.labels()).toContain('Aram');
+      expect(annaToday('2026-11-30')).toBe(LIMIT);
+    });
+
+    it('starts over at midnight in Yerevan (20:00 UTC), not at UTC midnight', async () => {
+      clock.set(new Date('2026-11-30T19:59:59Z')); // Mon 23:59:59 in Yerevan
+      await sayMany(LIMIT + 1);
+      expect(extractor.calls).toHaveLength(LIMIT);
+      expect(bot.adapter.last.text).toMatch(new RegExp(`^${DAILY_LIMIT}`));
+
+      clock.set(new Date('2026-11-30T20:00:00Z')); // Tue 00:00, still Mon in UTC
+      await say('hi', { intent: 'other' });
+      expect(extractor.calls).toHaveLength(LIMIT + 1);
+      expect(annaToday('2026-11-30')).toBe(LIMIT);
+      expect(annaToday('2026-12-01')).toBe(1);
+    });
+
+    it('each customer has their own count', async () => {
+      await sayMany(LIMIT + 1);
+      await say('hi', { intent: 'other' }, newcomer);
+      expect(extractor.calls).toHaveLength(LIMIT + 1);
+      expect(bot.adapter.last.text).not.toMatch(new RegExp(`^${DAILY_LIMIT}`));
+    });
+
+    it('logs the limit without the customer or the message', async () => {
+      const log = vi.mocked(Logger.prototype.log);
+      await sayMany(LIMIT + 1);
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = String(log.mock.calls[0][0]);
+      expect(line).toContain(`(${LIMIT})`);
+      expect(line).not.toMatch(/9000000000001|Anna|telegram/);
+    });
+
+    it('fails closed when the count cannot be checked', async () => {
+      const warn = vi.mocked(Logger.prototype.warn);
+      bot.usage.fail = true;
+      await bot.send(anna.command('book'));
+      await bot.send(anna.button(bot.adapter.payload('Haircut')));
+      await bot.send(anna.button(bot.adapter.payload('Aram')));
+      await say('friday?', book({ date: '2026-12-04' }));
+      expect(extractor.calls).toHaveLength(0);
+      expect(state()).toBe('chooseDate');
+      expect(bot.adapter.last.text).toMatch(new RegExp(`^${NOT_UNDERSTOOD}`));
+      expect(bot.adapter.labels()).toContain('« Back');
+      const line = String(warn.mock.calls.at(-1)?.[0]);
+      expect(line).toBe('free-text usage check failed (Error): buttons only');
+    });
   });
 
   describe('injection attempts', () => {

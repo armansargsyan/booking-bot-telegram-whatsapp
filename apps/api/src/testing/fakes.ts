@@ -10,6 +10,7 @@ import {
   type TimeInterval,
   type Weekday,
 } from '@booking-bot/shared';
+import { AiUsageRepository } from '../ai/ai-usage.repository';
 import type { IntentContext } from '../ai/intent';
 import {
   DisabledIntentExtractor,
@@ -50,7 +51,9 @@ import {
 } from '../common/errors';
 import type { Conversation } from '../conversation/conversation.model';
 import { FreeTextPlanner } from '../conversation/free-text';
-import { FreeTextRateLimiter } from '../conversation/free-text-limiter';
+import { FreeTextQuota } from '../conversation/free-text-quota';
+import { DEFAULT_AI_DAILY_LIMIT } from '../config/env.schema';
+import type { AppConfigService } from '../config/app-config.service';
 import {
   ConversationBusyError,
   ConversationRepository,
@@ -590,18 +593,55 @@ export class ScriptedIntentExtractor extends IntentExtractor {
   }
 }
 
+/**
+ * The daily model-call counters in memory, by `businessId/customerId_day`.
+ * `fail` makes claims throw (Firestore down).
+ */
+export class MemoryAiUsage extends AiUsageRepository {
+  readonly counts = new Map<string, number>();
+  /** tryConsume calls, allowed or not. */
+  calls = 0;
+  fail = false;
+
+  async tryConsume(
+    businessId: string,
+    customerId: string,
+    day: LocalDate,
+    limit: number,
+  ): Promise<boolean> {
+    this.calls++;
+    if (this.fail) throw new Error('14 UNAVAILABLE: firestore');
+    const key = `${businessId}/${customerId}_${day}`;
+    const count = this.counts.get(key) ?? 0;
+    if (count >= limit) return false;
+    this.counts.set(key, count + 1);
+    return true;
+  }
+}
+
+/** The free-text cost brake over a MemoryAiUsage. */
+export function fakeFreeTextQuota(
+  usage: AiUsageRepository = new MemoryAiUsage(),
+  dailyLimit = DEFAULT_AI_DAILY_LIMIT,
+): FreeTextQuota {
+  return new FreeTextQuota(usage, {
+    aiDailyLimit: dailyLimit,
+  } as AppConfigService);
+}
+
 /** The free-text planner over the fakes; without an extractor, free text is off. */
 export function fakeFreeTextPlanner(
   d: Store,
   availability: AvailabilityService,
   extractor: IntentExtractor = new DisabledIntentExtractor(),
+  quota: FreeTextQuota = fakeFreeTextQuota(),
 ): FreeTextPlanner {
   return new FreeTextPlanner(
     new FakeServices(d),
     new FakeStaff(d),
     availability,
     new IntentService(extractor),
-    new FreeTextRateLimiter(),
+    quota,
   );
 }
 

@@ -11,7 +11,7 @@ import {
 } from './conversation.repository';
 import { ConversationService } from './conversation.service';
 import { FreeTextPlanner } from './free-text';
-import { FreeTextRateLimiter } from './free-text-limiter';
+import { FreeTextQuota } from './free-text-quota';
 
 /** The channel-agnostic chat flow; adapters (Telegram, WhatsApp) use ConversationService. */
 @Module({
@@ -26,7 +26,7 @@ import { FreeTextRateLimiter } from './free-text-limiter';
     ConversationEngine,
     ConversationService,
     FreeTextPlanner,
-    FreeTextRateLimiter,
+    FreeTextQuota,
     {
       provide: ConversationRepository,
       useClass: FirestoreConversationRepository,

@@ -32,6 +32,12 @@ const hostPort = shaped(/^[^\s:]+:\d{1,5}$/, 'host:port');
  */
 export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 
+/**
+ * Model calls (typed messages) per customer per business-local day
+ * (AI_DAILY_LIMIT); past it, free text gets the buttons (docs/PLAN.md → AI).
+ */
+export const DEFAULT_AI_DAILY_LIMIT = 15;
+
 /** The language the reminder template is created in (WHATSAPP_TEMPLATE_LANG). */
 export const DEFAULT_WHATSAPP_TEMPLATE_LANG = 'en';
 
@@ -128,6 +134,16 @@ export const envSchema = z.object({
     /^[A-Za-z0-9._:-]{1,100}$/,
     'an OpenAI model id',
   ).default(DEFAULT_OPENAI_MODEL),
+  // Typed messages per customer per day that reach the model (cost brake).
+  AI_DAILY_LIMIT: shaped(/^\d{1,4}$/, 'a whole number from 1 to 1000')
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .min(1, 'must be a whole number from 1 to 1000')
+        .max(1000, 'must be a whole number from 1 to 1000'),
+    )
+    .default(DEFAULT_AI_DAILY_LIMIT),
 });
 
 export type Env = z.infer<typeof envSchema>;

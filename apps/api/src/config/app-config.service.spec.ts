@@ -17,6 +17,7 @@ const ALL_KEYS = [
   'WHATSAPP_TEMPLATE_LANG',
   'OPENAI_API_KEY',
   'OPENAI_MODEL',
+  'AI_DAILY_LIMIT',
 ];
 
 const env = {
@@ -95,6 +96,14 @@ describe('AppConfigService', () => {
     const config = await compile();
 
     expect(config.openai?.model).toBe('gpt-5.4-nano');
+  });
+
+  it('takes the daily free-text limit from AI_DAILY_LIMIT, 15 by default', async () => {
+    stub(env);
+    expect((await compile()).aiDailyLimit).toBe(15);
+
+    stub({ ...env, AI_DAILY_LIMIT: '40' });
+    expect((await compile()).aiDailyLimit).toBe(40);
   });
 
   it('exposes the WhatsApp reminder template, in English by default', async () => {
