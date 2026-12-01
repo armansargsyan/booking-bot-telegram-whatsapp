@@ -52,6 +52,15 @@ describe('LoginPage', () => {
     expect(text('sign-in-error')).toBeNull();
   });
 
+  it('links to the privacy policy (a static page, outside the app)', async () => {
+    const { fixture, text } = await render();
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="privacy-link"]',
+    );
+    expect(text('privacy-link')).toBe('Privacy policy');
+    expect(link?.getAttribute('href')).toBe('/privacy.html');
+  });
+
   it('returns to the page the guard came from', async () => {
     const { fixture, button } = await render('/bookings?from=2026-12-01');
     button.click();
