@@ -201,7 +201,7 @@ gh variable set FIREBASE_APP_ID --repo "$REPO_SLUG" --body '<appId from step 6>'
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$REPO_SLUG" --body "$WIF_PROVIDER"
 ```
 
-Optional: `BUSINESS_ID` (default `fade-and-co`); WhatsApp and OpenAI ones in steps 12 and 13.
+Optional: `BUSINESS_ID` (default `fade-and-co`); WhatsApp and OpenAI ones (incl. `AI_DAILY_LIMIT`) in steps 12 and 13.
 
 ## 9. First deploy
 
@@ -212,7 +212,8 @@ Then:
 ```sh
 curl -fsS "$API_URL/api/health"
 curl -fsS "https://$PROJECT.web.app/api/health"
-# TTL policies (from firestore.indexes.json → fieldOverrides): state ACTIVE after a few minutes
+# TTL policies (from firestore.indexes.json → fieldOverrides: conversations,
+# processedUpdates, whatsappMenus, aiUsage): state ACTIVE after a few minutes
 gcloud firestore fields ttls list --project "$PROJECT"
 ```
 
@@ -285,13 +286,17 @@ Then **Meta app → WhatsApp → Configuration → Webhook**: callback URL `$API
 
 ## 13. OpenAI (free-text booking)
 
-1. platform.openai.com → a dedicated project for this bot → **Limits**: set a monthly budget (e.g. $5) as the hard cap (the bot's own brake is 20 model calls per chat per hour, PLAN.md → AI). Create the API key in that project.
+1. platform.openai.com → a dedicated project for this bot → **Limits**: set a monthly budget (e.g. $5) as the hard cap. The bot's own brake is a daily limit per customer: `AI_DAILY_LIMIT` typed messages a day (Asia/Yerevan) reach the model, default 15, counted in Firestore (`aiUsage`, TTL policy on `expiresAt` from step 9) so it holds across instances and deploys (PLAN.md → AI). At about $0.002 per typed message with `gpt-5.4-mini`, that is at most ≈ $0.03 per customer a day. Create the API key in that project.
 2. ```sh
    ask 'OpenAI API key (sk-…)' | new_secret openai-api-key
    gh variable set OPENAI_ENABLED --repo "$REPO_SLUG" --body true
    # optional: gh variable set OPENAI_MODEL --repo "$REPO_SLUG" --body gpt-5.4-mini
+   # optional: typed messages per customer per day, 1–1000 (default 15)
+   # gh variable set AI_DAILY_LIMIT --repo "$REPO_SLUG" --body 15
    gh workflow run deploy.yml --repo "$REPO_SLUG" --ref main
    ```
+
+   `AI_DAILY_LIMIT` is passed to Cloud Run only when the variable is non-empty (and `OPENAI_ENABLED` is `true`); the deploy's first check rejects anything but a whole number from 1 to 1000. To go back to the default, delete the variable (`gh variable delete AI_DAILY_LIMIT --repo "$REPO_SLUG"`) and redeploy.
 
 ## 14. Budget
 
@@ -326,7 +331,7 @@ Admin: **Firebase console → Hosting → Release history → ⋮ → Rollback**
 
 - Cloud Run: min instances **0** (scales to zero; a cold start is a few seconds), max **2**, 1 vCPU / 512 MiB, CPU only while a request runs. Webhooks plus 96 scheduler calls a day sit far inside the free tier (2M requests, 180k vCPU-s per month).
 - Firestore, Hosting, Secret Manager (6 secrets, under 10k accesses), Cloud Scheduler (3 free jobs per account) and Artifact Registry (0.5 GB free, cleanup policy above): free tier for a demo.
-- OpenAI: capped by the project budget (step 13).
+- OpenAI: ≈ $0.002 per typed message (`gpt-5.4-mini`), at most `AI_DAILY_LIMIT` (15) per customer a day; capped by the project budget (step 13).
 - The $5 budget alert is the tripwire.
 
 ## Troubleshooting

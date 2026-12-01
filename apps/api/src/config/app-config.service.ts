@@ -111,6 +111,14 @@ export class AppConfigService {
     return apiKey ? { apiKey, model: this.get('OPENAI_MODEL') } : null;
   }
 
+  /**
+   * Typed messages per customer per business-local day that reach the model
+   * (AI_DAILY_LIMIT, default 15); only used when `openai` is configured.
+   */
+  get aiDailyLimit(): number {
+    return this.get('AI_DAILY_LIMIT');
+  }
+
   private get<K extends keyof Env>(key: K): Env[K] {
     const value = this.config.get(key, { infer: true });
     // ConfigService falls back to process.env for optional keys the schema

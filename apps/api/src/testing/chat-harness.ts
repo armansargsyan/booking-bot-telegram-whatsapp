@@ -24,12 +24,16 @@ import {
   FakeServices,
   FakeStaff,
   fakeFreeTextPlanner,
+  fakeFreeTextQuota,
+  MemoryAiUsage,
   Store,
 } from './fakes';
 
 export interface ChatHarness {
   adapter: FakeAdapter;
   bookingService: FakeBookingService;
+  /** The daily model-call counters (the free-text cost brake). */
+  usage: MemoryAiUsage;
   send: (message: InboundMessage) => Promise<void>;
   /** The chat's saved conversation state (`idle` when none). */
   state: (chatId: string) => string;
@@ -54,6 +58,7 @@ export function chatHarness(
   const bookingService = new FakeBookingService(d, availability, () =>
     clock.now(),
   );
+  const usage = new MemoryAiUsage();
   const engine = new ConversationEngine(
     new FakeBusinesses(d),
     new FakeServices(d),
@@ -64,7 +69,7 @@ export function chatHarness(
     availability,
     bookingService as unknown as BookingService,
     clock,
-    fakeFreeTextPlanner(d, availability, extractor),
+    fakeFreeTextPlanner(d, availability, extractor, fakeFreeTextQuota(usage)),
   );
   const service = new ConversationService(engine, {
     businessId,
@@ -73,6 +78,7 @@ export function chatHarness(
   return {
     adapter,
     bookingService,
+    usage,
     send: (message) => service.receive(adapter, message),
     state: (chatId) =>
       [...d.conversations.values()].find((c) => c.chatId === chatId)?.state ??

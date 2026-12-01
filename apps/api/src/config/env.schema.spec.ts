@@ -36,6 +36,7 @@ describe('validateEnv', () => {
       BUSINESS_ID: 'fade-and-co',
       OPENAI_MODEL: 'gpt-5.4-mini',
       WHATSAPP_TEMPLATE_LANG: 'en',
+      AI_DAILY_LIMIT: 15,
     });
   });
 
@@ -49,12 +50,14 @@ describe('validateEnv', () => {
       PORT: '8080',
       OPENAI_API_KEY: 'sk-' + 'f'.repeat(24),
       OPENAI_MODEL: 'gpt-5.4-nano',
+      AI_DAILY_LIMIT: '40',
       GOOGLE_APPLICATION_CREDENTIALS: '/tmp/fake.json',
       BUSINESS_ID: 'fade-and-co',
     };
     expect(validateEnv(full)).toEqual({
       ...full,
       PORT: 8080,
+      AI_DAILY_LIMIT: 40,
       WHATSAPP_TEMPLATE_LANG: 'en',
     });
   });
@@ -251,6 +254,23 @@ describe('validateEnv', () => {
       if (key === 'WHATSAPP_TOKEN') continue;
       expect(message).toContain(`${key}: must be`);
       expect(message).not.toContain(value);
+    }
+  });
+
+  it('accepts AI_DAILY_LIMIT from 1 to 1000 and rejects anything else', () => {
+    expect(
+      validateEnv({ ...minimal, AI_DAILY_LIMIT: '1' }).AI_DAILY_LIMIT,
+    ).toBe(1);
+    expect(
+      validateEnv({ ...minimal, AI_DAILY_LIMIT: '1000' }).AI_DAILY_LIMIT,
+    ).toBe(1000);
+    expect(validateEnv({ ...minimal, AI_DAILY_LIMIT: '' }).AI_DAILY_LIMIT).toBe(
+      15,
+    );
+    for (const bad of ['0', '1001', '1.5', '-3', 'abc', '1e2', '0x10']) {
+      expect(errorOf({ ...minimal, AI_DAILY_LIMIT: bad }), bad).toContain(
+        'AI_DAILY_LIMIT: must be a whole number from 1 to 1000',
+      );
     }
   });
 

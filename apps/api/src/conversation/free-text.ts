@@ -18,14 +18,14 @@ import { ServicesRepository } from '../business/services.repository';
 import { StaffRepository } from '../business/staff.repository';
 import { EntityNotFoundError } from '../common/errors';
 import { formatDate } from './format';
-import { FreeTextRateLimiter } from './free-text-limiter';
+import { FreeTextQuota } from './free-text-quota';
 import type { Step } from './step';
 
 export const USE_BUTTONS = 'Please use the buttons below.';
 export const NOT_UNDERSTOOD =
   "Sorry, I couldn't understand that just now. Please use the buttons below.";
-export const TOO_MANY =
-  "You've sent a lot of messages. Please use the buttons below for now.";
+export const DAILY_LIMIT =
+  "You've reached today's limit for typed requests — please use the buttons below.";
 export const OFF_TOPIC =
   'I can book, reschedule or cancel appointments. Try something like "a haircut tomorrow after 6", or use the buttons below.';
 
@@ -35,7 +35,7 @@ const NEAREST = 4;
 export interface FreeTextContext {
   businessId: string;
   business: Business;
-  /** The chat's customer id; free text is rate-limited per chat. */
+  /** The chat's customer id; model calls are limited per customer per day. */
   customerId: string;
   now: Date;
 }
@@ -55,7 +55,7 @@ export class FreeTextPlanner {
     private readonly staff: StaffRepository,
     private readonly availability: AvailabilityService,
     private readonly intents: IntentService,
-    private readonly limiter: FreeTextRateLimiter,
+    private readonly quota: FreeTextQuota,
   ) {}
 
   async plan(
@@ -66,8 +66,15 @@ export class FreeTextPlanner {
     if (!this.intents.enabled || !sanitizeMessage(text)) {
       return { ...current, notice: USE_BUTTONS };
     }
-    if (!this.limiter.tryAcquire(ctx.customerId, ctx.now)) {
-      return { ...current, notice: TOO_MANY };
+    // Claimed before the model is called; past the limit, or when the count
+    // can't be checked (fail closed), the message costs no model call.
+    switch (await this.quota.claim(ctx)) {
+      case 'limit':
+        return { ...current, notice: DAILY_LIMIT };
+      case 'unavailable':
+        return { ...current, notice: NOT_UNDERSTOOD };
+      case 'ok':
+        break;
     }
 
     const [services, staff] = await Promise.all([
