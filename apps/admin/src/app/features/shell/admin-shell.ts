@@ -24,6 +24,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { AdminSession } from '../../core/auth/admin-session';
 import { AuthService } from '../../core/auth/auth.service';
+import { AppLogo } from '../../core/ui/app-logo';
 import { AdminNav } from './admin-nav';
 
 /**
@@ -35,6 +36,7 @@ import { AdminNav } from './admin-nav';
   selector: 'app-admin-shell',
   imports: [
     AdminNav,
+    AppLogo,
     HlmButtonImports,
     HlmSheetImports,
     NgIcon,

@@ -77,6 +77,15 @@ describe('AdminShell', () => {
       ['Days off', '/days-off'],
       ['Stats', '/stats'],
     ]);
+    // The logo is decorative: brand links are still named "Fade & Co Admin".
+    const brands = Array.from(el.querySelectorAll('a[href="/"]'));
+    expect(brands.length).toBeGreaterThan(0);
+    for (const brand of brands) {
+      expect(brand.textContent?.trim()).toBe('Fade & Co Admin');
+      expect(brand.querySelector('app-logo')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+    }
 
     el.querySelector<HTMLButtonElement>('[data-testid="sign-out"]')?.click();
     await fixture.whenStable();
@@ -143,6 +152,12 @@ describe('AdminShell', () => {
       expect(sheet()).not.toBeNull();
       expect(menuButton?.getAttribute('aria-expanded')).toBe('true');
       expect(sheet()?.closest('[role="dialog"]')).not.toBeNull();
+      // The menu's title (its accessible name) ignores the decorative logo.
+      const title = document.querySelector('[hlmSheetTitle]');
+      expect(title?.textContent?.trim()).toBe('Fade & Co Admin');
+      expect(
+        title?.querySelector('app-logo')?.getAttribute('aria-hidden'),
+      ).toBe('true');
       expect(text(one('[data-testid="account"]', sheet() ?? undefined))).toBe(
         'owner@example.com',
       );

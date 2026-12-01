@@ -15,8 +15,8 @@
     <div class="sticky top-0 flex h-dvh flex-col">
       <a
         routerLink="/"
-        class="mx-3 mt-3 flex h-10 items-center rounded-md px-3 font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >Fade &amp; Co Admin</a
+        class="mx-3 mt-3 flex h-10 items-center gap-2 rounded-md px-3 font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        ><app-logo class="size-7" />Fade &amp; Co Admin</a
       >
       <app-admin-nav
         [account]="account()"
@@ -45,8 +45,8 @@
       </button>
       <a
         routerLink="/"
-        class="rounded-md px-1 font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >Fade &amp; Co Admin</a
+        class="flex items-center gap-2 rounded-md px-1 font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        ><app-logo class="size-6" />Fade &amp; Co Admin</a
       >
     </header>
 
@@ -64,8 +64,11 @@
     data-testid="menu-sheet"
   >
     <hlm-sheet-header class="border-b border-sidebar-border p-4 pr-14">
-      <h2 hlmSheetTitle class="font-semibold tracking-tight">
-        Fade &amp; Co Admin
+      <h2
+        hlmSheetTitle
+        class="flex items-center gap-2 font-semibold tracking-tight"
+      >
+        <app-logo class="size-7" />Fade &amp; Co Admin
       </h2>
     </hlm-sheet-header>
     <app-admin-nav
