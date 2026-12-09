@@ -4,19 +4,17 @@ An appointment booking bot for small businesses, with an Angular admin panel. Cu
 
 The demo business is **Fade & Co Barbershop**, a **fictional** barbershop in Yerevan: its address, phone, barbers and customers are made up.
 
-**Status:** the app is built (Telegram and WhatsApp adapters, AI free text, reminders, the admin panel, deploy config). The demo is not deployed yet; the runbook is [docs/DEPLOY.md](docs/DEPLOY.md).
+**Status:** live. The demo runs on Cloud Run and Firebase Hosting: try the Telegram bot below. The deploy runbook is [docs/DEPLOY.md](docs/DEPLOY.md).
 
-<!--
-  TODO(Arman): a GIF of a booking in Telegram goes here, recorded from the
-  deployed bot (see #21), saved as docs/media/telegram-booking.gif:
-  <p align="center"><img src="docs/media/telegram-booking.gif" width="320" alt="Booking a haircut in Telegram"></p>
--->
+<p align="center"><img src="docs/media/telegram-booking.gif" width="320" alt="Booking a haircut in Telegram with free text: the AI reads the request, offers the slot, the customer confirms"></p>
+
+[![Demo video](https://img.youtube.com/vi/AygD3d-tPxs/maxresdefault.jpg)](https://youtu.be/AygD3d-tPxs)
 
 ## Try the bot
 
 <a href="https://t.me/FadeAndCoBot"><img src="docs/media/try-the-bot-qr.png" width="160" align="right" alt="QR code for t.me/FadeAndCoBot"></a>
 
-Telegram: **[t.me/FadeAndCoBot](https://t.me/FadeAndCoBot)** (or scan the code). The bot answers once the demo is deployed. Press **Book an appointment**, or type something like "haircut with Aram on Friday after 5" (free text needs the OpenAI key configured; otherwise the bot uses buttons only).
+Telegram: **[t.me/FadeAndCoBot](https://t.me/FadeAndCoBot)** (or scan the code). Press **Book an appointment**, or type something like "haircut with Aram on Friday after 5" (free text needs the OpenAI key configured; otherwise the bot uses buttons only).
 
 The admin panel is for the business owner only (Google sign-in plus an owner role), so it isn't public; the screenshots below are from the real app running against the Firebase emulators. Besides the seeded demo (below), they show about 500 extra generated bookings for fictional "(demo)" customers over the last 30 days and the coming week, written to the emulator only for the screenshots, so the calendar and stats look like a busy month.
 
